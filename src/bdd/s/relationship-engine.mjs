@@ -105,6 +105,71 @@ export function makeRelationshipEngine(){
     const mid1={x:ca.x+dx*.35+nx,y:ca.y+dy*.35+ny},mid2={x:ca.x+dx*.65+nx,y:ca.y+dy*.65+ny};
     return lane?[anchor(a,mid1),mid1,mid2,anchor(b,mid2)]:[anchor(a,cb),anchor(b,ca)];
   }
+  function branchGeometry(records,view){
+    const result=new Map(),trunks=[];
+    const claimed=new Set();
+    for(const group of view.branches??[]){
+      const members=group.relationshipIds.map(id=>records.find(r=>r.id===id)).filter(Boolean);
+      if(members.length<2||members.some(r=>claimed.has(r.id)))continue;
+      const kind=members[0].kind;
+      if(!["composition","aggregation","generalization"].includes(kind)||members.some(r=>r.kind!==kind))continue;
+      const shared=kind==="generalization"?1:0,other=1-shared;
+      const common=members[0].ends[shared].classifierId;
+      if(members.some(r=>r.ends[shared].classifierId!==common))continue;
+      const box=view.boxes[common],targets=members.map(r=>view.boxes[r.ends[other].classifierId]);
+      if(!box||targets.some(b=>!b))continue;
+      const c=center(box),avg=targets.map(center).reduce((a,b)=>({x:a.x+b.x/members.length,y:a.y+b.y/members.length}),{x:0,y:0});
+      const dx=avg.x-c.x,dy=avg.y-c.y,n=Math.hypot(dx,dy);
+      const unit=n?{x:dx/n,y:dy/n}:{x:1,y:0};
+      const edge=anchor(box,{x:c.x+unit.x,y:c.y+unit.y});
+      const hub=group.hub??{x:edge.x+unit.x*42,y:edge.y+unit.y*42};
+      if(!point(hub)||Math.hypot(hub.x-edge.x,hub.y-edge.y)<1)continue;
+      const trunk=shared===0?[edge,hub]:[hub,edge];
+      trunks.push({id:group.id,kind,points:trunk});
+      members.forEach((r,i)=>{
+        const tip=anchor(targets[i],hub);
+        // Offset branches with identical classifier endpoints so each role remains selectable.
+        const peers=members.filter(x=>x.ends[other].classifierId===r.ends[other].classifierId);
+        const lane=(peers.findIndex(x=>x.id===r.id)-(peers.length-1)/2)*24;
+        const mid={x:(hub.x+tip.x)/2-unit.y*lane,y:(hub.y+tip.y)/2+unit.x*lane};
+        const path=shared===0?[hub,mid,anchor(targets[i],mid)]:[anchor(targets[i],mid),mid,hub];
+        result.set(r.id,{branch:path,full:shared===0?[edge,...path]:[...path,edge],shared});
+        claimed.add(r.id);
+      });
+    }
+    return {result,trunks};
+  }
+  function readSnapshot(value){
+    const s=typeof value==="string"?JSON.parse(value):clone(value);
+    if(!s||!Array.isArray(s.definitions)||!Array.isArray(s.records)||!Array.isArray(s.sets??[]))fail("Invalid S projection");
+    const ids=new Set(),ends=new Set(),rels=new Set();
+    for(const d of s.definitions){
+      if(!id(d.id)||ids.has(d.id)||!text(d.name)||!(d.kind==null||text(d.kind))||!(d.lines==null||Array.isArray(d.lines)&&d.lines.every(text)))fail("Invalid definition projection");
+      ids.add(d.id);
+    }
+    for(const r of s.records){
+      validate(r,s.definitions);
+      if(rels.has(r.id)||r.ends.some(e=>ends.has(e.id)))fail("Duplicate identity");
+      rels.add(r.id);r.ends.forEach(e=>ends.add(e.id));
+    }
+    validateSets(s.sets??[],s.records);
+    let view={boxes:{},links:{},hidden:[],branches:[]};
+    for(const [key,b] of Object.entries(s.view?.boxes??{}))if(ids.has(key))view=editView(view,"boxes",key,b);
+    for(const [key,l] of Object.entries(s.view?.links??{}))if(rels.has(key))view=editView(view,"links",key,l);
+    const hidden=s.view?.hidden??[];
+    if(!Array.isArray(hidden)||!hidden.every(id))fail("Invalid hidden IDs");
+    view.hidden=hidden.filter(x=>ids.has(x)||rels.has(x));
+    const branches=s.view?.branches??[],branchIds=new Set(),claimed=new Set();
+    if(!Array.isArray(branches))fail("Invalid branches");
+    for(const g of branches){
+      if(!id(g.id)||branchIds.has(g.id)||!Array.isArray(g.relationshipIds)||g.relationshipIds.length<2||new Set(g.relationshipIds).size!==g.relationshipIds.length||g.relationshipIds.some(x=>!rels.has(x)||claimed.has(x))||!(g.hub==null||point(g.hub)))fail("Invalid branch group");
+      const members=g.relationshipIds.map(x=>s.records.find(r=>r.id===x)),kind=members[0].kind,common=kind==="generalization"?1:0;
+      if(!["composition","aggregation","generalization"].includes(kind)||members.some(r=>r.kind!==kind||r.ends[common].classifierId!==members[0].ends[common].classifierId))fail("Branch members must share the same kind and endpoint");
+      branchIds.add(g.id);g.relationshipIds.forEach(x=>claimed.add(x));
+    }
+    view.branches=branches;
+    return {...s,sets:s.sets??[],view:freshView(s.definitions,view)};
+  }
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
   const path=pts=>pts.map((p,i)=>(i?"L":"M")+p.x+" "+p.y).join(" ");
   const markers={
@@ -120,7 +185,7 @@ export function makeRelationshipEngine(){
   function defs(prefix){
     return '<defs>'+Object.entries(markers).map(([k,v])=>'<marker id="'+prefix+'-'+k+'" viewBox="-2 -10 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" refX="'+(["filled","hollow","plus"].includes(k)?0:k==="triangle"?15:k==="arrow"?12:6)+'" refY="0" orient="'+(["filled","hollow","plus"].includes(k)?"auto":"auto-start-reverse")+'">'+v+'</marker>').join("")+'</defs>';
   }
-  function renderRelationships(records,definitions,view,{prefix="s-bdd",sets=[],compactInterfaces=true}={}){
+  function renderRelationships(records,definitions,view,{prefix="s-bdd",sets=[],compactInterfaces=true,interactive=false}={}){
     if(!/^[A-Za-z][\w-]*$/.test(prefix))fail("Unsafe marker prefix");
     const byId=new Map(definitions.map(d=>[d.id,d]));
     const hidden=new Set(view.hidden??[]);
@@ -128,9 +193,11 @@ export function makeRelationshipEngine(){
     const marker=(k,side)=>k?' marker-'+side+'="url(#'+prefix+'-'+k+')"':"";
     const label=(v,p,offset={},align="middle")=>v?'<text x="'+(p.x+(offset.x??0))+'" y="'+(p.y+(offset.y??0))+'" text-anchor="'+align+'" font-size="12" fill="#26374a" stroke="white" stroke-width="3" paint-order="stroke">'+esc(v)+'</text>':"";
     const endMarker=e=>e.navigability==="navigable"?"arrow":e.navigability==="non-navigable"?"cross":null;
-    const lines=[];
+    const branches=branchGeometry(visible,view);
+    const lines=branches.trunks.map(t=>'<g data-bdd-branch="'+esc(t.id)+'"><path d="'+path(t.points)+'" fill="none" stroke="#26374a" stroke-width="1.5"'+(t.kind==="generalization"?marker("triangle","end"):marker(t.kind==="composition"?"filled":"hollow","start"))+'/></g>');
     for(const r of visible){
-      const pts=route(r,visible,view);if(!pts)continue;
+      const grouped=branches.result.get(r.id);
+      const pts=grouped?.full??route(r,visible,view);if(!pts)continue;
       const [a,b]=r.ends,first=pts[0],last=pts.at(-1);
       const near=(p,q)=>{const dx=q.x-p.x,dy=q.y-p.y,n=Math.hypot(dx,dy)||1;return {x:p.x+dx/n*25,y:p.y+dy/n*25-9};};
       const offsets=view.links?.[r.id]?.labelOffsets??{};
@@ -141,7 +208,7 @@ export function makeRelationshipEngine(){
       const mult=e=>e.lower===e.upper?String(e.lower):e.lower+".."+e.upper;
       const semantic=endKinds.includes(r.kind);
       const firstLabel=near(first,pts[1]),lastLabel=near(last,pts.at(-2));
-      let content='<path d="'+path(pts)+'" fill="none" stroke="#26374a" stroke-width="1.5"'+dash+marker(start,"start")+marker(end,"end")+'/>';
+      let content=(interactive?'<path d="'+path(grouped?.branch??pts)+'" fill="none" stroke="transparent" stroke-width="14" pointer-events="stroke"/>':"")+'<path d="'+path(grouped?.branch??pts)+'" fill="none" stroke="#26374a" stroke-width="1.5"'+dash+marker(grouped?.shared===0?null:start,"start")+marker(grouped?.shared===1?null:end,"end")+'/>';
       if(semantic){
         content+=label(a.role,firstLabel,offsets[a.id+":role"])+label(mult(a),{x:firstLabel.x,y:firstLabel.y+23},offsets[a.id+":multiplicity"])+label(b.role,lastLabel,offsets[b.id+":role"])+label(mult(b),{x:lastLabel.x,y:lastLabel.y+23},offsets[b.id+":multiplicity"]);
         for(const [e,p,q] of [[a,first,pts[1]],[b,last,pts.at(-2)]])if(e.ownerId===e.classifierId){const dot=near(p,q);content+='<circle cx="'+dot.x+'" cy="'+(dot.y+9)+'" r="3" fill="#26374a"/>';}
@@ -156,7 +223,7 @@ export function makeRelationshipEngine(){
       if(r.associationBlockId&&view.boxes[r.associationBlockId]){
         const box=view.boxes[r.associationBlockId];content+='<path d="'+path([mid,anchor(box,mid)])+'" stroke="#26374a" fill="none" stroke-dasharray="3 3"/>';
       }
-      lines.push('<g data-bdd-relationship="'+esc(r.id)+'">'+content+'</g>');
+      lines.push('<g data-bdd-relationship="'+esc(r.id)+'"'+(interactive?' role="button" tabindex="0" aria-label="'+esc(r.name||r.kind)+'"':"")+'>'+content+'</g>');
     }
     for(const s of sets){const members=visible.filter(r=>s.relationshipIds.includes(r.id));if(members.length){const p=route(members[0],visible,view)?.at(-1);if(p)lines.push(label(s.name+" {"+(s.disjoint?"disjoint":"overlapping")+", "+(s.complete?"complete":"incomplete")+"}",{x:p.x+16,y:p.y-16},{},"start"));}}
     return defs(prefix)+lines.join("");
@@ -165,12 +232,14 @@ export function makeRelationshipEngine(){
     const hidden=new Set(view.hidden??[]);
     const boxes=definitions.filter(d=>view.boxes[d.id]&&!hidden.has(d.id)).map(d=>({d,b:view.boxes[d.id]}));
     const points=boxes.flatMap(({b})=>[{x:b.x,y:b.y},{x:b.x+b.width,y:b.y+b.height}]);
-    for(const r of records){if(!hidden.has(r.id)&&r.ends.every(e=>!hidden.has(e.classifierId)))points.push(...(route(r,records,view)??[]));}
+    const visible=records.filter(r=>!hidden.has(r.id)&&r.ends.every(e=>!hidden.has(e.classifierId)));
+    const branches=branchGeometry(visible,view);
+    for(const r of visible)points.push(...(branches.result.get(r.id)?.full??route(r,visible,view)??[]));
     for(const link of Object.values(view.links??{}))for(const offset of Object.values(link.labelOffsets??{})){if(point(offset)&&points.length){const xs=points.map(p=>p.x),ys=points.map(p=>p.y);points.push({x:Math.min(...xs)+Math.min(0,offset.x),y:Math.min(...ys)+Math.min(0,offset.y)},{x:Math.max(...xs)+Math.max(0,offset.x),y:Math.max(...ys)+Math.max(0,offset.y)});}}
     if(!points.length)points.push({x:0,y:0},{x:100,y:100});
     const x=Math.min(...points.map(p=>p.x))-90,y=Math.min(...points.map(p=>p.y))-90,w=Math.max(...points.map(p=>p.x))-x+90,h=Math.max(...points.map(p=>p.y))-y+90;
     const nodes=boxes.map(({d,b})=>'<g data-bdd-block="'+esc(d.id)+'" transform="translate('+b.x+' '+b.y+')"><rect width="'+b.width+'" height="'+b.height+'" fill="white" stroke="#26374a"/><text x="'+b.width/2+'" y="22" text-anchor="middle" font-size="13">«'+esc(d.kind??"block")+'»</text><text x="'+b.width/2+'" y="43" text-anchor="middle" font-size="15" font-weight="bold">'+esc(d.name)+'</text>'+((d.lines??[]).length?'<line x1="0" x2="'+b.width+'" y1="58" y2="58" stroke="#26374a"/>'+d.lines.map((line,i)=>'<text x="14" y="'+(78+18*i)+'" font-size="13">'+esc(line)+'</text>').join(""):"")+'</g>').join("");
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(" ")+'" width="'+w+'" height="'+h+'" font-family="sans-serif">'+renderRelationships(records,definitions,view,options)+nodes+'</svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(" ")+'" width="'+w+'" height="'+h+'" font-family="sans-serif">'+renderRelationships(records,definitions,view,{...options,interactive:false})+nodes+'</svg>';
   }
   function migrateV1(doc){
     if(doc.version!==1||!Array.isArray(doc.blocks)||!Array.isArray(doc.relationships))fail("Expected legacy BDD");
@@ -180,6 +249,6 @@ export function makeRelationshipEngine(){
     for(const b of doc.blocks)initial.boxes[b.id]={...initial.boxes[b.id],x:b.x,y:b.y};
     return {definitions,records,view:initial,sets:[]};
   }
-  return {kinds,makeEnd,validate,addRelationship,editRelationship,editEnd,validateSets,freshView,editView,route,renderRelationships,exportSvg,migrateV1};
+  return {kinds,makeEnd,validate,addRelationship,editRelationship,editEnd,validateSets,freshView,editView,route,branchGeometry,readSnapshot,renderRelationships,exportSvg,migrateV1};
 }
 export const engine = makeRelationshipEngine();
