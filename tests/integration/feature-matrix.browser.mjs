@@ -14,14 +14,14 @@ try{
  const choose=async id=>{await cl.getByLabel('Selected classifier').selectOption(id)};
  const cf=()=>cl.locator('form').filter({has:page.locator('h3').filter({hasText:/^Edit /})});
  const classifier=async(id,fn)=>{await choose(id);const form=cf();await fn(form);await form.getByRole('button',{name:'Save declaration'}).click()};
- const selectField=(root,text)=>root.locator('label').filter({hasText:new RegExp('^'+text+'(?:$|\\s|Go to definition)')}).locator('select').first();
+ const selectField=(root,text)=>root.locator('label').filter({hasText:new RegExp('^'+text)}).locator('select').first();
  const feature=async(owner,button,fn)=>{await choose(owner);await ft.getByRole('button',{name:button,exact:true}).first().click();await fn(ft.locator('fieldset'))};
  const editName=(fieldset,name)=>fieldset.getByLabel('Name',{exact:true}).fill(name);
  const save=async(name)=>{const dl=page.waitForEvent('download');await bdd.getByRole('button',{name:'Save Library JSON'}).click();await(await dl).saveAs(out+'/'+name);return JSON.parse(await readFile(out+'/'+name,'utf8'))};
  const def=(p,id)=>p.definitions.find(x=>x.id===id),feat=(p,id)=>p.features.find(x=>x.id===id),rel=(p,id)=>p.relationships.find(x=>x.id===id);
  const scope=cl.locator('form').filter({has:page.getByRole('heading',{name:'Diagram frame / generation scope'})});
  await scope.getByLabel('View name').fill('GUI acceptance');await scope.getByRole('button',{name:'Regenerate scope'}).click();
- await bdd.getByText('bdd [model] GUI acceptance [GUI acceptance]',{exact:true}).waitFor();pass('M01');
+ assert.equal(await bdd.locator('.mns-frame').textContent(),'bdd [model] GUI acceptance [GUI acceptance]');pass('M01');
  await classifier('B5',form=>form.getByLabel('Name',{exact:true}).fill('RemoteSensor'));pass('M02');
  await bdd.getByLabel('Existing package').selectOption('pkg2');await bdd.getByLabel('Rename package').fill('Remote');await bdd.getByRole('button',{name:'Save package name'}).click();pass('M03');
  await classifier('B2',async form=>{await form.getByLabel('Abstract').uncheck();await form.getByLabel('Stereotypes (comma-separated)').fill('instrument');await form.getByLabel('Tagged values (JSON object)').fill('{"rating":7}')});pass('M04');pass('M05');
