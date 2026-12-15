@@ -32,7 +32,7 @@ try{
  await ibd.getByRole('button',{name:'Part primary : Probe'}).waitFor();
  await ibd.getByRole('button',{name:'Part right : Probe'}).waitFor();
  assert.equal(await ibd.getByRole('button',{name:/Port samples : SampleLink/}).count(),2);
- await ibd.getByRole('button',{name:/Port samples : SampleLink/}).first().click();
+ await ibd.getByRole('button',{name:/Port samples : SampleLink/}).first().locator('.ibd-port-hit').click();
  await ibd.getByLabel('Port side').selectOption('left');
  await page.screenshot({path:out+'/ibd.png'});
  const project=page.waitForEvent('download');await page.getByRole('button',{name:'Save Project'}).click();await(await project).saveAs(out+'/project.json');

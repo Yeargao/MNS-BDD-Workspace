@@ -1,4 +1,4 @@
-# 共用資料契約（規劃草案）
+# 共用資料契約（整合版）
 
 來源：作業 p.2–3、8–10。欄位為邏輯契約，非既有 TypeScript schema；確認現有 Library 介面後才定案。M 負責共同契約，N/S 負責自己領域欄位及操作；與 Library、IBD 組對接。
 
@@ -31,7 +31,7 @@ M：共用 schema、generator、persistence；N：property/operation/port declar
 
 ## M-side executable fallback API (2026-12-15)
 
-Implementation: `src/bdd/structureModel.mjs`. Existing upstream has no shared library/IBD/project document; this API is an in-memory adapter candidate, not an approved external contract. The canonical V2 JSON uses format `block-definition-diagram`, version 2, arrays `packages, definitions, features, relationships, views`. All declaration IDs are stable. Definitions use `ownerId, kind, name` and optional specialized refs; features use `ownerId, kind, name, typeId`; relationships use `sourceId, targetId, ends[].propertyId`; views use `scope, geometry, hiddenIds`. The model retains additional JSON fields without dropping them.
+Implementation: `src/bdd/structureModel.mjs`. The pinned upstream app has legacy BDD/IBD and project documents; this API is now the canonical in-memory structure library for the integrated workspace, not an approved external library contract. The canonical V2 JSON uses format `block-definition-diagram`, version 2, arrays `packages, definitions, features, relationships, views`. All declaration IDs are stable. Definitions use `ownerId, kind, name` and optional specialized refs; features use `ownerId, kind, name, typeId`; relationships use `sourceId, targetId, ends[].propertyId`; views use `scope, geometry, hiddenIds`. The model retains additional JSON fields without dropping them.
 
 - `validate(p)`, `transact(p, edits)`: validated atomic create/update/delete with immutable return; edit uses collection, op, id, record or patch.
 - `scopeIds(p, scope)`: all/package/block/definitions; `qualifiedName(p,id)`, `inheritedFeatures(p,id)`.
@@ -40,3 +40,7 @@ Implementation: `src/bdd/structureModel.mjs`. Existing upstream has no shared li
 - `newHistory, apply, undo, redo`: caller-managed history; `mountClassifierInspector(root,{getLibrary,onChange,definitionId,onSelect,viewId})`: controlled inspector, no duplicate store. Host owns state and rerenders after valid transactions.
 
 N/S must extend domain-specific semantics and agree on endpoint IDs, cross-library references, relationship types and view metadata; these are not yet validated against external implementations. Integration requires mapping V2 import/save and Smart Open to the actual unified workspace; do not route V2 through V1 readBlockDefinition.
+
+## Integrated application contract
+
+`src/bdd/integration.mjs` is the validated adapter boundary. `projectN`, `projectS`, `projectIBD` are derived, never persisted as alternative authorities. `editFeature`, `editRelationship`, `transact`, `editPortSide`, `createIBDContext`, `editIBDContext` return validated V2 documents. `uses`, `generalizationSets`, `ibdContexts` are persisted extension arrays. Port occurrence ID is `port:` + JSON of `[roleId, portPath]`; connector endpoints hold `roleId` and optional `portPath`. `StructureProvider` owns history; V2 BDD snapshot carries shared IBD data inside the upstream project file. Explicit external live Interaction/Condition/Process adapters remain unverified; do not infer structure from behavioral text.
