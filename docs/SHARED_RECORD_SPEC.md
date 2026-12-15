@@ -28,3 +28,15 @@
 ## 介面交接
 
 M：共用 schema、generator、persistence；N：property/operation/port declarations 與 controls；S：relationship ends、view layout/render/export。共用 workspace 建議拆元件，以單一整合者處理最終 wiring。上述是建議責任邊界，不是已完成的介面。
+
+## M-side executable fallback API (2026-12-15)
+
+Implementation: `src/bdd/structureModel.mjs`. Existing upstream has no shared library/IBD/project document; this API is an in-memory adapter candidate, not an approved external contract. The canonical V2 JSON uses format `block-definition-diagram`, version 2, arrays `packages, definitions, features, relationships, views`. All declaration IDs are stable. Definitions use `ownerId, kind, name` and optional specialized refs; features use `ownerId, kind, name, typeId`; relationships use `sourceId, targetId, ends[].propertyId`; views use `scope, geometry, hiddenIds`. The model retains additional JSON fields without dropping them.
+
+- `validate(p)`, `transact(p, edits)`: validated atomic create/update/delete with immutable return; edit uses collection, op, id, record or patch.
+- `scopeIds(p, scope)`: all/package/block/definitions; `qualifiedName(p,id)`, `inheritedFeatures(p,id)`.
+- `generateBDD(p,viewId)`: frame, nodes (definitionId, kind, abstract, stereotypes, tags, classifier, features, geometry), explicit links (source/target and original IDs/ends).
+- `readLibrary(text)`, `writeLibrary(p)`: V1 migration and V2 persistence; retain unparsed original legacy document/text. `projectLegacyDrawing` is a **read-only, lossy** bridge for old renderer, never the save source.
+- `newHistory, apply, undo, redo`: caller-managed history; `mountClassifierInspector(root,{getLibrary,onChange,definitionId,onSelect,viewId})`: controlled inspector, no duplicate store. Host owns state and rerenders after valid transactions.
+
+N/S must extend domain-specific semantics and agree on endpoint IDs, cross-library references, relationship types and view metadata; these are not yet validated against external implementations. Integration requires mapping V2 import/save and Smart Open to the actual unified workspace; do not route V2 through V1 readBlockDefinition.
