@@ -63,11 +63,11 @@ try{
  await migration.getByLabel('Legacy line').selectOption('0');
  await migration.getByLabel('Value type').selectOption('real');
  await migration.getByRole('button',{name:'Bind legacy value'}).click();
- await freshPage.locator('[data-bdd-block="legacy"]').getByText(/mass: Real/).waitFor();
+ await freshPage.getByRole('region',{name:'Library BDD workspace'}).locator('[data-bdd-block="legacy"]').getByText('mass: Real[1..1]',{exact:true}).waitFor();
  await freshPage.screenshot({path:out+'/legacy-binding.png'});
  const legacyDownload=freshPage.waitForEvent('download');await freshPage.getByRole('button',{name:'Save Library JSON'}).click();await(await legacyDownload).saveAs(out+'/migrated.json');
  const migrated=JSON.parse(await readFile(out+'/migrated.json','utf8'));assert.equal(migrated.legacyBindings.length,1);assert.equal(migrated.features[0].typeId,'real');assert.equal(migrated.definitions[0].legacyText,legacy.blocks[0].values);assert.deepEqual(migrated.views[0].geometry.legacy,{x:17,y:33});
- // T03 / T05: exercise the actual inspector, not only direct model commands.
+ // T03 / T04 / T05: exercise the actual inspector and upstream interaction context.
  await freshPage.locator('.app-header input[type=file]').setInputFiles('fixtures/integration/station.json');
  const freshBdd=freshPage.getByRole('region',{name:'Library BDD workspace'});
  await freshBdd.locator('[data-bdd-block="B4"]').waitFor();
@@ -77,6 +77,21 @@ try{
  await freshBdd.locator('.mns-features').getByRole('button',{name:'sampleRate · declared · value'}).waitFor();
  await freshBdd.locator('.mns-classifiers').getByLabel('Selected classifier').selectOption('B2');
  await freshBdd.locator('.mns-features').getByRole('button',{name:'sampleRate · declared · value'}).waitFor();
+ // Read the actual State Machine workspace's process-algebra context, then bind a selected overload.
+ await freshPage.locator('.app-header input[type=file]').setInputFiles('fixtures/integration/station-interactions.smd.json');
+ await freshPage.getByText(/Smart Open 已辨識/).waitFor();
+ await freshPage.getByRole('tab',{name:/Block Definition Diagram/}).click();
+ const evidence=freshBdd.getByRole('region',{name:'Interaction bindings'});
+ await evidence.getByRole('button',{name:'Refresh interaction evidence'}).click();
+ await evidence.getByLabel('Source interaction').selectOption(JSON.stringify(['state-machine','i1']));
+ await evidence.getByLabel('Receiver classifier').selectOption('B2');await evidence.getByLabel('Receiver role (optional)').selectOption('R1');
+ await evidence.getByLabel('Operation overload').selectOption('O1');
+ await evidence.getByRole('button',{name:'Bind selected interaction'}).click();
+ await evidence.getByText('i1 → O1',{exact:false}).waitFor();
+ await freshBdd.locator('.mns-features').getByRole('button',{name:'read · declared · operation',exact:true}).nth(1).click();
+ await freshBdd.locator('.mns-features').getByLabel('Name',{exact:true}).fill('readAlternate');
+ await evidence.getByText('i1 → O1',{exact:false}).waitFor();
+ await freshPage.screenshot({path:out+'/interaction-binding.png'});
  const inspector=freshBdd.locator('.s-inspector');
  await inspector.getByText('Create relationship',{exact:true}).click();
  const create=inspector.locator('form[data-form="add"]');
@@ -89,7 +104,7 @@ try{
  const geom=inspector.locator('form[data-form="link-view"]');await geom.locator('textarea[name="labelOffsets"]').fill(JSON.stringify({'browser-reflexive:target:role':{x:12,y:8}}));await geom.getByRole('button',{name:'Apply'}).click();
  await freshPage.screenshot({path:out+'/inheritance-reflexive.png'});
  const reflexDownload=freshPage.waitForEvent('download');await freshBdd.getByRole('button',{name:'Save Library JSON'}).click();await(await reflexDownload).saveAs(out+'/reflexive.json');
- const reflex=JSON.parse(await readFile(out+'/reflexive.json','utf8'));const relation=reflex.relationships.find(r=>r.id==='browser-reflexive');assert.equal(relation.ends[1].upper,'*');assert.equal(relation.ends[0].role,'parent');assert.equal(relation.ends[1].navigability,'navigable');assert.deepEqual(reflex.views[0].sRelationshipView.links['browser-reflexive'].labelOffsets['browser-reflexive:target:role'],{x:12,y:8});
+ const reflex=JSON.parse(await readFile(out+'/reflexive.json','utf8'));const use=reflex.uses.find(u=>u.source?.interactionId==='i1');assert.equal(use.operationId,'O1');assert.deepEqual(use.arguments,['7']);assert.equal(use.source.guard,'sampleRate > 0');assert.equal(reflex.features.find(f=>f.id==='O2').name,'readAlternate');assert.ok(reflex.features.some(f=>f.id==='O3'));const relation=reflex.relationships.find(r=>r.id==='browser-reflexive');assert.equal(relation.ends[1].upper,'*');assert.equal(relation.ends[0].role,'parent');assert.equal(relation.ends[1].navigability,'navigable');assert.deepEqual(reflex.views[0].sRelationshipView.links['browser-reflexive'].labelOffsets['browser-reflexive:target:role'],{x:12,y:8});
  // Load the full feature fixture in the real application, capture its diagram, and check actual SVG DOM.
  await freshPage.locator('.app-header input[type=file]').setInputFiles('fixtures/integration/all-features.json');
  await freshBdd.locator('[data-bdd-block="Instance"]').waitFor();

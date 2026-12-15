@@ -23,3 +23,7 @@
 - Added explicit V1 line-to-value binding with original text and geometry preservation, reversible binding, duplicate-line IDs.
 - Added actual upstream Interaction Library context reader, explicit receiver/overload selection, source evidence and proposal workflow; no inferred attributes from guards. External standalone Condition/Process/Structure APIs not present in pinned source; no fabricated contract.
 - Added independent Chromium context restore and legacy migration browser scenario; new node cases cover migration and binding. CI pending.
+
+## Feature inventory expansion
+- Source cbdb5ff3975f51a63f22e6874b34542da28efda5: [model CI 49586650608](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49586650608) passed, including 52 feature-specific model/notation assertions and fresh regeneration. New all-features fixture exercises specialized classifiers and relationships.
+- Source f75fd38aa701b186a7dbb425b43af1ce3013c491: 848/848 Vitest cases, typecheck, build and independent context restore succeeded; browser stopped at a strict selector matching both hidden V1 canvas and active V2 canvas. Scoped selector to active workspace and exact structured value text. Added browser cases for inheritance, reflexive ends and actual upstream SMD Interaction context; new CI pending.

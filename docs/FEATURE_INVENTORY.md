@@ -67,3 +67,7 @@
 ## Latest verified run
 
 Source `2734379efdbef440098f24ab28d0b6d3b1a823a3`: [model CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022608) and [application CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488) succeeded. 846/846 upstream tests and 10/10 integration cases; actual browser Station rename, port-side edit, SVG and project save/open scenario passed. [Evidence artifact](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488/artifacts/16902086349). Per-row GUI checks and external contract acceptance remain distinct from this scenario. Earlier port-hit blocker is resolved for the tested path.
+
+## Expanded 52-row machine-checkable evidence
+
+Every row M01–M15, N01–N20, S01–S17 has a distinct assertion in [feature-matrix.test.mjs](../tests/integration/feature-matrix.test.mjs), using [all-features.json](../fixtures/integration/all-features.json). [Run 49586650608](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49586650608) passed. These tests verify specific model/notation properties, round-trip and fresh regeneration, not every GUI edit or manual graphical inspection. New browser cases are pending verification.
