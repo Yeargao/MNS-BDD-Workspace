@@ -16,7 +16,7 @@ function download(name,content,type){
   const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRole,onDeleteDefinition}={}){
+export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRole,onDeleteDefinition,onCommand,onUndo,onRedo,canUndo,canRedo,onSerialize,onRead}={}){
   const history=commands.makeHistory(initial);
   let selected=null,selectedBlock=null,compact=true,viewport=null,drag=null;
   let live=true;
@@ -24,7 +24,7 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
   const canvas=root.querySelector('[data-canvas]'),inspector=root.querySelector('[data-inspector]'),toolbar=root.querySelector('[data-toolbar]'),status=root.querySelector('[data-status]');
   const state=()=>history.snapshot;
   const message=m=>{status.textContent=m};
-  function commit(cmd){history.dispatch(cmd);onChange(state());render();message('Updated · '+cmd.type)}
+  function commit(cmd){if(onCommand)history.replace(onCommand(cmd));else history.dispatch(cmd);onChange(state());render();message('Updated · '+cmd.type)}
   function replace(next){history.replace(next);selected=null;selectedBlock=null;viewport=null;onChange(state());render()}
   function renderCanvas(s){
     canvas.innerHTML=engine.renderSvg(s.records,s.definitions,s.view,{sets:s.sets,compactInterfaces:compact,interactive:true});
@@ -58,7 +58,7 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
   function render(){
     if(!live)return;const s=state();
     toolbar.innerHTML=button('undo','Undo')+button('redo','Redo')+button('fit','Fit')+button('zoom-in','Zoom +')+button('zoom-out','Zoom −')+button('compact',compact?'Expanded interfaces':'Compact interfaces')+button('regenerate','Regenerate')+button('fresh','Discard view geometry')+button('save','Save JSON')+button('export','Export SVG')+'<label class="s-upload">Open JSON<input data-open type="file" accept=".json,application/json"></label>';
-    toolbar.querySelector('[data-action="undo"]').disabled=!history.canUndo;toolbar.querySelector('[data-action="redo"]').disabled=!history.canRedo;
+    toolbar.querySelector('[data-action="undo"]').disabled=!(canUndo?canUndo():history.canUndo);toolbar.querySelector('[data-action="redo"]').disabled=!(canRedo?canRedo():history.canRedo);
     renderCanvas(s);renderInspector(s);
   }
   function zoom(factor){
@@ -85,15 +85,15 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
     try{
       const s=state();
       switch(btn.dataset.action){
-        case 'undo':history.undo();onChange(state());render();break;
-        case 'redo':history.redo();onChange(state());render();break;
+        case 'undo':if(onUndo)history.replace(onUndo());else history.undo();onChange(state());render();break;
+        case 'redo':if(onRedo)history.replace(onRedo());else history.redo();onChange(state());render();break;
         case 'fit':viewport=null;renderCanvas(s);break;
         case 'zoom-in':zoom(.8);break;
         case 'zoom-out':zoom(1.25);break;
         case 'compact':compact=!compact;render();break;
         case 'regenerate':viewport=null;commit({type:'regenerate'});break;
         case 'fresh':if(confirm('Discard manual geometry, keeping all declarations?')){viewport=null;commit({type:'regenerate',discardGeometry:true})}break;
-        case 'save':download('bdd-s-projection.json',json(s),'application/json');break;
+        case 'save':download(onSerialize?'bdd-library.json':'bdd-s-projection.json',onSerialize?onSerialize():json(s),'application/json');break;
         case 'export':download('bdd.svg',engine.exportSvg(s.records,s.definitions,s.view,{sets:s.sets,compactInterfaces:compact}),'image/svg+xml');break;
         case 'hide':case 'reveal':commit({type:btn.dataset.action,id:selected});break;
         case 'delete':if(confirm('Delete relationship '+selected+'? This is not a hide operation.')){const id=selected;selected=null;commit({type:'delete-relationship',id})}break;
@@ -105,7 +105,7 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
   }
   async function onOpen(event){
     if(!event.target.matches('[data-open]'))return;
-    try{const file=event.target.files?.[0];if(!file)return;const parsed=JSON.parse(await file.text());replace(parsed.version===1&&parsed.blocks?engine.migrateV1(parsed):parsed);message('Opened '+file.name)}catch(error){message(error.message)}
+    try{const file=event.target.files?.[0];if(!file)return;const contents=await file.text();if(onRead)replace(onRead(contents));else{const parsed=JSON.parse(contents);replace(parsed.version===1&&parsed.blocks?engine.migrateV1(parsed):parsed);}message('Opened '+file.name)}catch(error){message(error.message)}
   }
   function selectGraph(target){
     const r=target.closest('[data-bdd-relationship]'),b=target.closest('[data-bdd-block]');
