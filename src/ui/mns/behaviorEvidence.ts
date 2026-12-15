@@ -1,7 +1,8 @@
 import {readInteractionLibrary} from '../../shared/interaction/library';
 // The application already exposes process-algebra contexts via workspace handles.
 // Keep IDs namespaced by workspace; a missing context is not a declaration.
-export function collectBehaviorEvidence(workspaces){
+import type {DiagramWorkspaceHandle} from '../../shared/diagramContract';
+export function collectBehaviorEvidence(workspaces: Record<string, DiagramWorkspaceHandle | null>){
  return Object.entries(workspaces).flatMap(([workspace,handle])=>{
   const p=handle?.getProcessAlgebra?.();
   if(!p)return [];
