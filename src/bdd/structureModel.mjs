@@ -26,9 +26,13 @@ function validate(p){
  if(d.stereotypes!=null&&(!Array.isArray(d.stereotypes)||d.stereotypes.some(s=>typeof s!=="string")))fail("Invalid stereotypes");
  }
  for(const f of p.features){
- if(!ds.has(f.ownerId))fail("Missing feature owner "+f.id);
+ if(!ds.has(f.ownerId)){
+ const parent=fs.get(f.ownerId);
+ if(!(f.kind==="parameter"&&parent?.kind==="operation")&&!((["port","flow","proxyPort","fullPort","ordinaryPort"].includes(f.kind))&&["port","proxyPort","fullPort","ordinaryPort"].includes(parent?.kind)))fail("Missing or invalid feature owner "+f.id);
+ const seen=new Set([f.id]);let owner=f.ownerId;while(fs.has(owner)){if(seen.has(owner))fail("Feature ownership cycle");seen.add(owner);owner=fs.get(owner).ownerId}if(!ds.has(owner))fail("Missing root feature owner");
+ }
  if(typeof f.name!=="string"||!f.name.trim()||typeof f.kind!=="string")fail("Invalid feature "+f.id);
- requireRef(ds,f.typeId,"feature type");requireRef(fs,f.redefinesId,"redefinition");requireRef(fs,f.definingFeatureId,"slot feature");requireRef(fs,f.defaultLiteralId,"default literal");
+ requireRef(ds,f.typeId,"feature type");requireRef(fs,f.redefinesId,"redefinition");for(const id of f.redefinedIds??[])requireRef(fs,id,"redefinition");requireRef(fs,f.definingFeatureId,"slot feature");requireRef(fs,f.defaultLiteralId,"default literal");
  if(f.defaultLiteralId!=null&&(fs.get(f.defaultLiteralId).kind!=="literal"||fs.get(f.defaultLiteralId).ownerId!==f.typeId))fail("Default literal does not belong to type");
  }
  for(const r of p.relationships){if(!ds.has(r.sourceId)||!ds.has(r.targetId)||typeof r.kind!=="string")fail("Invalid relationship "+r.id);for(const end of r.ends??[]){requireRef(ds,end.typeId,"end type");requireRef(fs,end.propertyId,"end property");}}
@@ -48,7 +52,7 @@ function inheritedFeatures(p,id){
  visiting.add(current);const result=new Map();
  for(const r of p.relationships.filter(r=>r.kind==="generalization"&&r.sourceId===current)){if(!ds.has(r.targetId))fail("Missing parent");for(const f of resolve(r.targetId))result.set(f.id,f)}
  const own=p.features.filter(f=>f.ownerId===current);
- for(const f of own){if(f.redefinesId!=null){if(!result.has(f.redefinesId))fail("Redefinition must reference an inherited feature");result.delete(f.redefinesId)}}
+ for(const f of own){for(const id of new Set([...(f.redefinedIds??[]),...(f.redefinesId?[f.redefinesId]:[])])){if(!result.has(id))fail("Redefinition must reference an inherited feature");result.delete(id)}}
  for(const f of own)result.set(f.id,f);
  visiting.delete(current);const rows=[...result.values()];memo.set(current,rows);return rows;
  }

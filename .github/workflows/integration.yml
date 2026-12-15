@@ -1,0 +1,22 @@
+name: MNS integration checks
+on:
+  push:
+    branches: [bdd/integration]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/m/structureModel.test.mjs
+      - run: node src/bdd/n-features/features.test.mjs
+      - run: node tests/s-group/relationship-engine.test.mjs
+      - run: node tests/s-group/relationship-commands.test.mjs
+      - run: node tests/s-group/m-adapter.test.mjs
+      - run: node tests/integration/integration.test.mjs
