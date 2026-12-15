@@ -2,28 +2,37 @@ import React,{useState} from "react";
 import {kinds,typed,change,effective,parameters,compartments,portContract} from "./features.mjs";
 // Controlled component: parent supplies snapshot and persists valid changes through shared adapter.
 export function FeatureInspector({store,ownerId,onChange,makeId,onNavigate,view={},onViewChange,literalNames={}}){
- const [kind,setKind]=useState("value"),[id,setId]=useState(""),[error,setError]=useState("");
+ const [kind,setKind]=useState("value"),[id,setId]=useState(""),[error,setError]=useState(""),[newName,setNewName]=useState(""),[newType,setNewType]=useState(""),[newPortKind,setNewPortKind]=useState("ordinary");
  const rows=effective(store,ownerId,view.inherited!==false),f=store.features.find(f=>f.id===id);
  const owned=f&&(()=>{let p=f.ownerId;const seen=new Set();while(!seen.has(p)){if(p===ownerId)return true;seen.add(p);const next=store.features.find(x=>x.id===p);if(!next)return false;p=next.ownerId}return false})();
  const commit=a=>{try{onChange(change(store,a));setError("");return true}catch(e){setError(e.message);return false}};
  const edit=patch=>commit({type:"update",id,patch});
- const add=(k,parent=ownerId)=>{const d=store.definitions.find(d=>k==="reception"?d.kind==="signal":true),r={id:makeId(),name:k,kind:k,ownerId:parent,bounds:{lower:1,upper:1}};
+ const typeOptions=(k,parent=ownerId,pk="ordinary")=>store.definitions.filter(d=>k==="reception"?d.kind==="signal":k==="part"?d.kind==="block"&&d.id!==parent:k==="port"&&pk==="proxy"?d.kind==="interfaceBlock":true);
+ const rootTypes=typeOptions(kind,ownerId,newPortKind);
+ const typeChoice=rootTypes.some(d=>d.id===newType)?newType:rootTypes[0]?.id??"";
+ const needsType=k=>typed.includes(k)||["reception","behavior"].includes(k);
+ const add=(k,parent=ownerId)=>{const root=parent===ownerId&&k===kind,pk=root?newPortKind:"ordinary",options=typeOptions(k,parent,pk),d=options.find(d=>root&&d.id===typeChoice)??options[0],r={id:makeId(),name:(root?newName.trim():"")||k,kind:k,ownerId:parent,bounds:{lower:1,upper:1}};
+ if(needsType(k)&&!d){setError("Create a compatible classifier before adding this declaration");return}
  if(typed.includes(k))r.typeId=d?.id;
  if(k==="parameter"){r.direction="in";r.order=Math.max(-1,...parameters(store,parent).map(p=>p.order))+1}
- if(k==="port")r.portKind="ordinary";
+ if(k==="port")r.portKind=pk;
  if(k==="flow")r.direction="in";
  if(k==="reception")r.signalId=d?.id;
  if(k==="constraint")r.expression="";
  if(k==="behavior"){r.behaviorId=d?.id;r.behaviorRole="owned"}
  if(k==="boundReference"){const p=store.features.find(p=>p.ownerId===parent&&["part","reference"].includes(p.kind));r.path=p?[p.id]:[];r.typeId=p?.typeId;r.pathBounds={lower:1,upper:1}}
- if(commit({type:"create",record:r}))setId(r.id)};
+ if(commit({type:"create",record:r})){setId(r.id);if(root)setNewName("")}};
  const tree=(parent)=>store.features.filter(p=>p.ownerId===parent).map(p=><div key={p.id} style={{paddingLeft:12}}><button type="button" onClick={()=>setId(p.id)}>{p.name} · {p.kind}</button>{tree(p.id)}</div>);
  const listField=(title,key)=><label>{title}<select multiple value={f[key]??[]} onChange={e=>edit({[key]:Array.from(e.target.selectedOptions,o=>o.value)})}>{store.features.filter(p=>p.id!==f.id&&p.kind===f.kind).map(p=><option key={p.id} value={p.id}>{p.name} ({p.id})</option>)}</select></label>;
  const field=(title,v,fn)=><label>{title}<input value={v??""} onChange={e=>fn(e.target.value)}/></label>;
  const select=(title,v,opts,fn)=><label>{title}<select value={v??""} onChange={e=>fn(e.target.value)}>{opts.map(o=><option key={o}>{o}</option>)}</select></label>;
  const type=(title,key)=><label>{title}<select value={f[key]??""} onChange={e=>edit({[key]:e.target.value||null,...(key==="typeId"&&f.defaultLiteralId?{defaultLiteralId:null}:{})})}><option value="">—</option>{store.definitions.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button type="button" disabled={!f[key]} onClick={()=>onNavigate?.(f[key])}>Go to definition</button></label>;
  return <section aria-label="Structured feature inspector">
- {select("New declaration",kind,kinds.filter(k=>k!=="parameter"),setKind)}<button type="button" onClick={()=>add(kind)}>Add</button>
+ {select("New declaration",kind,kinds.filter(k=>k!=="parameter"),v=>{setKind(v);setNewType("");setNewName("")})}
+ <label>New declaration name<input value={newName} onChange={e=>setNewName(e.target.value)} placeholder={kind}/></label>
+ {kind==="port"&&select("New port kind",newPortKind,["ordinary","proxy","full"],v=>{setNewPortKind(v);setNewType("")})}
+ {needsType(kind)&&kind!=="boundReference"&&<label>New declaration type<select value={typeChoice} onChange={e=>setNewType(e.target.value)}>{rootTypes.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
+ <button type="button" disabled={needsType(kind)&&!rootTypes.length} onClick={()=>add(kind)}>Add</button>
  {onViewChange&&<><label><input type="checkbox" checked={view.inherited!==false} onChange={e=>onViewChange({...view,inherited:e.target.checked})}/>Inherited</label>{compartments(store,ownerId,{...view,hidden:[]}).map(c=><label key={c.name}><input type="checkbox" checked={!(view.hidden??[]).includes(c.name)} onChange={e=>onViewChange({...view,hidden:e.target.checked?(view.hidden??[]).filter(x=>x!==c.name):[...(view.hidden??[]),c.name]})}/>{c.name}<span>{[-1,1].map(delta=><button type="button" key={delta} aria-label={`${c.name} ${delta<0?"up":"down"}`} onClick={()=>{const order=compartments(store,ownerId,{...view,hidden:[]}).map(x=>x.name),i=order.indexOf(c.name),j=i+delta;if(j>=0&&j<order.length){[order[i],order[j]]=[order[j],order[i]];onViewChange({...view,order})}}}>{delta<0?"↑":"↓"}</button>)}</span></label>)}</>}
  {rows.map(r=><div key={r.id}><button type="button" onClick={()=>setId(r.id)}>{r.name} · {r.origin} · {r.kind}</button>{tree(r.id)}{r.origin==="inherited"&&["value","reference"].includes(r.kind)&&<button type="button" onClick={()=>{const {origin,...base}=r;const next={...base,id:makeId(),ownerId,redefinedIds:[r.id]};delete next.redefinesId;if(commit({type:"create",record:next}))setId(next.id)}}>Redefine locally</button>}</div>)}
  {f&&<fieldset disabled={!owned}><legend>{f.kind} / {f.id}</legend>
