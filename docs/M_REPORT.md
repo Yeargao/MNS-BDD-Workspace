@@ -39,3 +39,7 @@ Upstream inspected: Yeargao/UML-Behavioral-Diagram-Stage2 main fb863a23c889b5263
 ## CI checkpoint
 
 `.github/workflows/m-model-tests.yml` adds Node 22 syntax checks, the 16 model tests, and 3 fixture round trips. At checkpoint, GitHub Actions API returned zero runs for `bdd/m-model`; no CI pass is claimed. A connector-created push may not trigger a workflow, depending on token/event policy. Reproduce with `node --check src/bdd/structureModel.mjs`, `node --check src/bdd/classifierInspector.mjs`, `node tests/m/structureModel.test.mjs`. A shared app baseline, real library adapter, unified React workspace and renderer remain integration prerequisites.
+
+## Verified CI update
+
+Run [49578421432](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49578421432) at 9ffd80e60da9a25270dd49ea5c341ba1ca2bf2c2 succeeded: Node 22 syntax checks, 16 model checks, 3 fixture round trips. Draft [PR #2](https://github.com/Yeargao/MNS-BDD-Workspace/pull/2) is open. Added separate Playwright harness acceptance and artifact capture; browser result not yet known. Final unified application browser acceptance remains blocked by baseline import.
