@@ -1,0 +1,38 @@
+name: M model checks
+on:
+  push:
+    branches: [bdd/m-model]
+  pull_request:
+    paths:
+      - 'src/bdd/structureModel.mjs'
+      - 'src/bdd/classifierInspector.mjs'
+      - 'tests/m/**'
+      - 'fixtures/m/**'
+      - '.github/workflows/m-model-tests.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/bdd/structureModel.mjs
+      - run: node --check src/bdd/classifierInspector.mjs
+      - run: node tests/m/structureModel.test.mjs
+      - run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { readLibrary, writeLibrary, generateBDD } from './src/bdd/structureModel.mjs';
+          import assert from 'node:assert/strict';
+          for (const name of ['station','inheritance','legacy-v1']) {
+            const p = readLibrary(readFileSync('fixtures/m/'+name+'.json','utf8'));
+            const q = readLibrary(writeLibrary(p));
+            assert.deepEqual(q,p);
+            assert.deepEqual(generateBDD(q,q.views[0].id),generateBDD(p,p.views[0].id));
+          }
+          console.log('3 fixture round trips passed');
+          NODE
