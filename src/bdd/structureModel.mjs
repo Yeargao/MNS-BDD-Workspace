@@ -74,8 +74,8 @@ function generateBDD(p,viewId){
  // A block scope includes explicitly related type definitions, not inferred associations.
  if(v.scope.kind==="block"){for(const f of inheritedFeatures(p,v.scope.id))if(f.typeId)chosen.add(f.typeId);for(const r of p.relationships)if(r.sourceId===v.scope.id||r.targetId===v.scope.id){chosen.add(r.sourceId);chosen.add(r.targetId)}}
  const defs=p.definitions.filter(d=>chosen.has(d.id)&&!(v.hiddenIds??[]).includes(d.id));
- const visible=new Set(defs.map(d=>d.id));const byId=index(p.definitions);
- const nodes=defs.map((d,i)=>{const features=inheritedFeatures(p,d.id);const pos=v.geometry?.[d.id]??{x:40+(i%3)*300,y:60+Math.floor(i/3)*220};return {id:d.id,definitionId:d.id,name:d.name,kind:d.kind,abstract:!!d.abstract,stereotypes:[d.kind,...(d.stereotypes??[])],tags:copy(d.tags??{}),qualifiedName:qualifiedName(p,d.id),features:features.map(f=>({...f,text:featureText(p,f)})),legacyText:d.legacyText??"",x:pos.x,y:pos.y}});
+ const visible=new Set(defs.map(d=>d.id));
+ const nodes=defs.map((d,i)=>{const features=inheritedFeatures(p,d.id);const ordered=[...(d.literalIds??[]),...(d.parameterIds??[]),...(d.slotIds??[]),...(d.participantIds??[])];features.sort((a,b)=>(ordered.includes(a.id)?ordered.indexOf(a.id):ordered.length)-(ordered.includes(b.id)?ordered.indexOf(b.id):ordered.length));const pos=v.geometry?.[d.id]??{x:40+(i%3)*300,y:60+Math.floor(i/3)*220};return {id:d.id,definitionId:d.id,name:d.name,kind:d.kind,abstract:!!d.abstract,stereotypes:[d.kind,...(d.stereotypes??[])],tags:copy(d.tags??{}),qualifiedName:qualifiedName(p,d.id),classifier:copy(d),features:features.map(f=>({...f,text:featureText(p,f)})),legacyText:d.legacyText??"",x:pos.x,y:pos.y}});
  const links=p.relationships.filter(r=>visible.has(r.sourceId)&&visible.has(r.targetId)).map(r=>({...copy(r),source:r.sourceId,target:r.targetId,label:r.label??(r.ends??[]).map(e=>{const f=p.features.find(f=>f.id===e.propertyId);return f?featureText(p,f):e.role??""}).filter(Boolean).join(" / ")}));
  const context=v.scope.kind==="all"?"model":v.scope.kind==="definitions"?"selection":v.scope.kind;
  const subject=v.scope.id?qualifiedName(p,v.scope.id):v.name;

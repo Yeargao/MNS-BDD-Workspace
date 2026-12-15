@@ -29,3 +29,9 @@ Upstream inspected: Yeargao/UML-Behavioral-Diagram-Stage2 main fb863a23c889b5263
 - PASS (cloud JS isolate): T06 V1 text and geometry, fresh round trip
 - PASS (cloud JS isolate): atomic update, ID validation, undo/redo
 - PASS (cloud JS isolate): reject namespace/inheritance cycles
+
+## Follow-up delivery
+
+- `src/bdd/classifierInspector.mjs`: controlled DOM inspector for direct classifier creation/editing, namespace, abstract, stereotype/tag, specialized type references, enum literals, constraint parameters/expressions, association participants, instance slots, payload/data fields, ordered features, frame name/scope. Errors are surfaced without mutating the store. Host controls authoritative library and undo history.
+- `demo/m-inspector.html`: dependency-free development harness; serve repository root using `python -m http.server 8000` and open `http://localhost:8000/demo/m-inspector.html`. Load fixture, edit, undo/redo, save V2 and open V1/V2. Preview is model JSON, not final notation. Browser execution is unverified here.
+- Generator now includes classifier metadata and uses explicit specialized feature order. Initial cloud JS tests preceded this change; follow-up Node/browser checks are pending. No final BDD GUI or real external library validation claimed.
