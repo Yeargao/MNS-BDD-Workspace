@@ -45,3 +45,7 @@ Actual M source and Station fixture fetched from `61d636fd239cf78ece231aaaaf00e8
 - PASS: M/S view edits persist without semantic mutation and hide/reveal preserves role records
 - PASS: M/S separate delete policy rejects linked role removal without authority
 - PASS: M/S legacy migration preserves text and layout through actual M reader
+
+## GitHub Actions verification
+
+[Run 49579655385](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49579655385), commit `2afbd20f8ada687eec380bff5f69a5cd667ae2d1`: model job SUCCESS, Node 22 syntax checks and all 31 tests (19 + 5 + 7) confirmed in job logs. Browser job failed before running any browser test: `Playwright does not support chromium on ubuntu26.04-x64`. Pin S workflow runner to ubuntu-24.04 to resolve runner incompatibility; browser acceptance remains pending rerun.

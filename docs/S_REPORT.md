@@ -53,3 +53,7 @@ Added `m-model-adapter.mjs`, using M's actual exported model API (`generateBDD`,
 ## Browser and CI checkpoint
 
 S-specific CI only (`.github/workflows/s-drawing-tests.yml`), with a pinned M checkout for independent cross-group model and browser tests. M/N workflows were not altered. `examples/s-group/m-integration.html` mounts the S editor with M's actual library, transactions, undo/redo and V2 read/write as authority; the standalone S demo remains isolated. The harness uses M source and fixture available in the integration checkout, or the pinned `.m-baseline` used by CI. Browser execution and CI outcome remain pending until the run is inspected.
+
+## GitHub Actions verification
+
+[Run 49579655385](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49579655385), commit `2afbd20f8ada687eec380bff5f69a5cd667ae2d1`: model job SUCCESS, Node 22 syntax checks and all 31 tests (19 + 5 + 7) confirmed in job logs. Browser job failed before running any browser test: `Playwright does not support chromium on ubuntu26.04-x64`. Pin S workflow runner to ubuntu-24.04 to resolve runner incompatibility; browser acceptance remains pending rerun.
