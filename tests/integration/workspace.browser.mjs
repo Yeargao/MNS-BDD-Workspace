@@ -42,5 +42,31 @@ try{
  await page.locator('.app-header input[type=file]').setInputFiles(out+'/project.json');
  await ibd.getByRole('button',{name:'Part primary : Probe'}).waitFor();
  await page.getByRole('tab',{name:/Block Definition Diagram/}).click();await screen.locator('[data-bdd-block="B2"]').getByText('Probe',{exact:true}).waitFor();
+ // Independent browser context: no in-memory model, history, or localStorage from the initial session.
+ const freshPage=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});freshPage.on('pageerror',e=>errors.push(e.message));freshPage.on('dialog',d=>d.accept());
+ await freshPage.goto('http://127.0.0.1:5173',{waitUntil:'networkidle'});
+ await freshPage.locator('.app-header input[type=file]').setInputFiles(out+'/project.json');
+ const freshIbd=freshPage.getByRole('region',{name:'Shared IBD workspace'});
+ await freshIbd.getByRole('button',{name:'Part primary : Probe'}).waitFor();
+ await freshIbd.getByRole('button',{name:'Part right : Probe'}).waitFor();
+ assert.equal(await freshIbd.getByRole('button',{name:/Port samples : SampleLink/}).count(),2);
+ await freshIbd.getByRole('button',{name:/Port samples : SampleLink/}).first().locator('.ibd-port-hit').click();
+ assert.equal(await freshIbd.getByLabel('Port side').inputValue(),'left');
+ await freshPage.screenshot({path:out+'/fresh-restore.png'});
+ await freshPage.getByRole('tab',{name:/Block Definition Diagram/}).click();
+ await freshPage.locator('[data-bdd-block="B2"]').getByText('Probe',{exact:true}).waitFor();
+ // Open a standalone legacy drawing through the original app then explicitly migrate.
+ const legacy={format:'block-definition-diagram',version:1,blocks:[{id:'legacy',name:'Legacy',values:'mass: Real\\nunknown ? <x>',x:17,y:33},{id:'real',name:'Real',values:'',x:300,y:33}],relationships:[]};
+ await freshPage.locator('.app-header input[type=file]').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+ await freshPage.getByRole('button',{name:'Migrate current V1 BDD'}).click();
+ const migration=freshPage.getByRole('region',{name:'Legacy value binding'});
+ await migration.getByLabel('Legacy line').selectOption('0');
+ await migration.getByLabel('Value type').selectOption('real');
+ await migration.getByRole('button',{name:'Bind legacy value'}).click();
+ await freshPage.locator('[data-bdd-block="legacy"]').getByText(/mass: Real/).waitFor();
+ await freshPage.screenshot({path:out+'/legacy-binding.png'});
+ const legacyDownload=freshPage.waitForEvent('download');await freshPage.getByRole('button',{name:'Save Library JSON'}).click();await(await legacyDownload).saveAs(out+'/migrated.json');
+ const migrated=JSON.parse(await readFile(out+'/migrated.json','utf8'));assert.equal(migrated.legacyBindings.length,1);assert.equal(migrated.features[0].typeId,'real');assert.equal(migrated.definitions[0].legacyText,legacy.blocks[0].values);assert.deepEqual(migrated.views[0].geometry.legacy,{x:17,y:33});
+ await freshPage.close();
  assert.deepEqual(errors,[]);console.log('PASS integrated actual BDD/IBD edits, SVG, project save and Smart Open');
 }finally{await browser.close()}

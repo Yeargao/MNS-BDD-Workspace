@@ -32,9 +32,10 @@ function canonicalFeature(f,old={}){
 export function featureLines(lib,id,viewId){
  const n=projectN(lib),v=byId(lib.views,viewId),d=byId(lib.definitions,id);
  const groups=N.compartments(n,id,v?.compartments?.[id]??{});
+ for(const group of groups)for(const row of group.rows){const feature=byId(lib.features,row.id);if(feature?.defaultLiteralId){const literal=byId(lib.features,feature.defaultLiteralId);if(literal)row.text+=" = "+literal.name;}}
  const extra=M.inheritedFeatures(lib,id).filter(f=>!nFeature(lib,f)).map(f=>M.featureText(lib,f));
  const special=[d.abstract?"{abstract}":null,...(d.stereotypes??[]).map(x=>"«"+x+"»"),...Object.entries(d.tags??{}).map(([k,v])=>k+" = "+String(v)),d.unitId?"unit: "+byId(lib.definitions,d.unitId)?.name:null,d.quantityKindId?"quantity: "+byId(lib.definitions,d.quantityKindId)?.name:null,...(d.expressions??[])];
- return [...special.filter(Boolean),...(d.legacyText?[d.legacyText]:[]),...extra,...groups.flatMap(g=>["— "+g.name+" —",...g.rows.map(row=>row.text)])].flatMap(x=>String(x).split(/\r?\n/));
+ return [...special.filter(Boolean),...unresolvedLegacyLines(lib,id).map(row=>row.text),...extra,...groups.flatMap(g=>["— "+g.name+" —",...g.rows.map(row=>row.text)])].flatMap(x=>String(x).split(/\r?\n/));
 }
 export function projectS(lib,viewId){
  const s=mAdapter.projectM(M,lib,viewId,{featureLines:(p,id)=>featureLines(p,id,viewId)});
@@ -67,6 +68,14 @@ export function validateIntegrated(lib){
  const ids=new Set([...lib.packages,...lib.definitions,...lib.features,...lib.relationships,...lib.views].map(x=>x.id));
  for(const r of [...(lib.uses??[]),...(lib.generalizationSets??[]),...(lib.ibdContexts??[]),...lib.relationships.flatMap(r=>r.ends??[])]){check(typeof r.id==="string"&&r.id&&!ids.has(r.id),"Duplicate or missing global ID "+r.id);ids.add(r.id)}
  for(const c of lib.ibdContexts??[]){const seen=new Set();for(const link of c.connectors??[]){check(typeof link.id==="string"&&link.id&&!seen.has(link.id),"Duplicate connector");seen.add(link.id)}projectIBD(lib,c.id)}
+ for(const entry of lib.legacyBindings??[]){
+  const d=byId(lib.definitions,entry.ownerId),feature=byId(lib.features,entry.featureId);
+  check(d&&typeof d.legacyText==="string"&&Number.isInteger(entry.line)&&d.legacyText.split(/\r?\n/)[entry.line]===entry.original,"Invalid legacy line identity");
+  check(feature?.ownerId===entry.ownerId&&feature.kind==="value","Invalid legacy feature binding");
+ }
+ const lineKeys=(lib.legacyBindings??[]).map(e=>JSON.stringify([e.ownerId,e.line]));
+ check(new Set(lineKeys).size===lineKeys.length,"Duplicate legacy binding");
+ for(const u of lib.uses??[])if(u.source){check(typeof u.source.workspace==="string"&&typeof u.source.interactionId==="string","Invalid interaction source");check(Array.isArray(u.arguments)&&u.arguments.every(a=>typeof a==="string"),"Invalid actual arguments");}
  for(const v of lib.views)projectS(lib,v.id);
  return lib;
 }
@@ -78,6 +87,7 @@ export function applyNProjection(lib,next){
  for(const f of next.features){const prev=byId(out.features,f.id),canonical=canonicalFeature(f,prev);if(prev)out.features[out.features.indexOf(prev)]=canonical;else out.features.push(canonical)}
  for(const d of out.definitions)d.name=byId(next.definitions,d.id).name;
  out.uses=copy(next.uses);
+ out.legacyBindings=(out.legacyBindings??[]).filter(e=>out.features.some(f=>f.id===e.featureId));
  const removed=new Set(old.features.filter(f=>!nextIds.has(f.id)).map(f=>f.id));
  out.relationships=out.relationships.filter(r=>!r.ends?.some(e=>removed.has(e.propertyId)));
  for(const r of out.relationships){
@@ -127,4 +137,33 @@ export function editIBDContext(lib,contextId,patch){
  const connectorIds=new Set([...p.parts,...p.ports].map(a=>a.id));
  for(const link of p.connectors){check(!connectorIds.has(link.id),"Duplicate IBD identity");connectorIds.add(link.id)}
  return validateIntegrated(out);
+}
+
+export function unresolvedLegacyLines(lib,ownerId){
+ const d=byId(lib.definitions,ownerId);
+ if(!d?.legacyText)return [];
+ const used=new Set((lib.legacyBindings??[]).filter(e=>e.ownerId===ownerId).map(e=>e.line));
+ return d.legacyText.split(/\r?\n/).map((text,line)=>({text,line})).filter(r=>!used.has(r.line)&&r.text.trim());
+}
+export function bindLegacyValue(lib,{ownerId,line,featureId,name,typeId,lower=1,upper=1,defaultValue}){
+ const row=unresolvedLegacyLines(lib,ownerId).find(r=>r.line===line);check(row,"Unknown or already bound legacy line");
+ const next=editFeature(lib,{type:"create",record:{id:featureId,ownerId,kind:"value",name,typeId,bounds:{lower,upper},...(defaultValue!==undefined?{defaultValue}:{})}});
+ return validateIntegrated({...next,legacyBindings:[...(next.legacyBindings??[]),{ownerId,line,original:row.text,featureId}]});
+}
+export function unbindLegacyValue(lib,ownerId,line){
+ const binding=(lib.legacyBindings??[]).find(e=>e.ownerId===ownerId&&e.line===line);check(binding,"Unknown legacy binding");
+ return editFeature(lib,{type:"delete",id:binding.featureId});
+}
+// Interaction evidence is explicitly selected by the designer, never inferred from a guard.
+export function bindInteraction(lib,source,{id,receiverTypeId,roleId,operationId}){
+ check(source&&typeof source.workspace==="string"&&typeof source.interactionId==="string","Select a source interaction");
+ const record={id,receiverTypeId,operationId,...(roleId?{roleId}:{}),arguments:copy(source.arguments??[]),...(source.returnValue!==undefined?{returnValue:source.returnValue}:{}),source:copy(source)};
+ return editFeature(lib,{type:"bindUse",record});
+}
+export function removeInteractionBinding(lib,id){
+ const out=copy(lib);check((out.uses??[]).some(u=>u.id===id),"Unknown interaction binding");out.uses=out.uses.filter(u=>u.id!==id);return validateIntegrated(out);
+}
+export function proposeOperation(lib,source,{id,ownerId,name}){
+ check(source?.workspace&&source?.interactionId,"Missing interaction source");
+ return editFeature(lib,{type:"create",record:{id,ownerId,name,kind:"operation",state:"proposed",sourceIds:[JSON.stringify([source.workspace,source.interactionId])],source:copy(source)}});
 }

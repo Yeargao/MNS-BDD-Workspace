@@ -8,19 +8,20 @@ import {BlockDefinitionWorkspace} from '../BlockDefinitionWorkspace';
 import {InternalBlockWorkspace} from '../InternalBlockWorkspace';
 import {IbdDrawing,internalBlockLayout} from '../../ibd/IbdDrawing';
 import station from '../../../fixtures/integration/station.json';
+import {LegacyBindingPanel,InteractionBindingPanel} from './EvidencePanels.jsx';
 import './mns.css';
 const Context=createContext(null),id=prefix=>prefix+'-'+crypto.randomUUID();
 const copy=x=>JSON.parse(JSON.stringify(x));
 const byId=(a,id)=>a.find(x=>x.id===id);
 function download(name,text,type='application/json'){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function empty(){const p=M.newLibrary();p.views.push({id:id('bdd'),name:'Structure BDD',scope:{kind:'all'},geometry:{}});return p}
-export function StructureProvider({children}){
+export function StructureProvider({children,readEvidence}){
  const history=useRef(null),[lib,setLib]=useState(null);
  const sync=h=>{history.current=h;setLib(h?.present??null);return h?.present??null};
  const load=p=>sync(M.newHistory(B.validateIntegrated(p)));
  const commit=next=>{B.validateIntegrated(next);const h=history.current;return sync(h?{present:next,past:[...h.past,h.present],future:[]}:M.newHistory(next))};
  const update=fn=>commit(fn(history.current.present));
- const state={lib,load,commit,update,clear:()=>sync(null),current:()=>history.current?.present,undo:()=>sync(M.undo(history.current)),redo:()=>sync(M.redo(history.current)),canUndo:()=>!!history.current?.past.length,canRedo:()=>!!history.current?.future.length};
+ const state={lib,load,commit,update,readEvidence,clear:()=>sync(null),current:()=>history.current?.present,undo:()=>sync(M.undo(history.current)),redo:()=>sync(M.redo(history.current)),canUndo:()=>!!history.current?.past.length,canRedo:()=>!!history.current?.future.length};
  return <Context.Provider value={state}>{children}</Context.Provider>
 }
 function StructuredBDD(){
@@ -71,8 +72,10 @@ function StructuredBDD(){
     <form onSubmit={e=>{e.preventDefault();guard(()=>{const record={id:id('pkg'),name:packageName.trim()};ctx.update(p=>B.transact(p,[{op:'create',collection:'packages',id:record.id,record}]));setPackageName('')})}}><label>Package name <input required value={packageName} onChange={e=>setPackageName(e.target.value)}/></label><button>Create package</button></form>
     <div ref={classRoot} className="mns-classifiers"/>
     {definition&&<div className="mns-features"><h2>Declarations · {definition.name}</h2>
+     <LegacyBindingPanel key={'legacy-'+ownerId} lib={lib} ownerId={ownerId} update={ctx.update}/>
      <FeatureInspector key={ownerId} store={B.projectN(lib)} ownerId={ownerId} onChange={next=>ctx.update(p=>B.applyNProjection(p,next))} makeId={()=>id('feature')} onNavigate={setChosen} view={settings} onViewChange={next=>guard(()=>ctx.update(p=>B.updateCompartment(p,viewId,ownerId,next)))}/>
     </div>}
+    <InteractionBindingPanel lib={lib} readEvidence={ctx.readEvidence} update={ctx.update}/>
    </aside>
    <div className="mns-s" ref={drawingRoot}/>
   </div>

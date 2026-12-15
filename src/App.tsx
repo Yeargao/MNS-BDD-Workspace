@@ -11,6 +11,7 @@ import { isProjectFile, isProjectKind, prepareProject, serializeProject } from '
 import { InteractionOverviewWorkspace } from './ui/InteractionOverviewWorkspace';
 import { ActivityWorkspace } from './ui/ActivityWorkspace';
 import { StructureProvider, SharedBlockDefinitionWorkspace, SharedInternalBlockWorkspace } from './ui/mns/SharedWorkspaces.jsx';
+import { collectBehaviorEvidence } from './ui/mns/behaviorEvidence';
 
 import { FileButton } from './ui/FileButton';
 import { SequenceWorkspace } from './ui/SequenceWorkspace';
@@ -278,7 +279,7 @@ export function App({ preview = null }: { preview?: DiagramConversion | null } =
         <ActivityWorkspace ref={actRef} isActive={activeTab === 'activity'} />
       </div>
       <div className="workspace-slot" hidden={activeTab !== 'interaction-overview'}><InteractionOverviewWorkspace ref={iodRef} isActive={activeTab === 'interaction-overview'} /></div>
-      <StructureProvider>
+      <StructureProvider readEvidence={() => collectBehaviorEvidence({'state-machine': smRef.current, sequence: seqRef.current, activity: actRef.current})}>
       <div className="workspace-slot" hidden={activeTab !== 'block-definition'}>
         <SharedBlockDefinitionWorkspace ref={bddRef} isActive={activeTab === 'block-definition'} />
       </div>

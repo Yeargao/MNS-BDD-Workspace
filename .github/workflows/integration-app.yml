@@ -40,6 +40,7 @@ jobs:
           node tests/s-group/relationship-commands.test.mjs
           node tests/s-group/m-adapter.test.mjs
           node tests/integration/integration.test.mjs
+          node tests/integration/remaining.test.mjs
       - run: npm install --no-save --no-package-lock playwright@1.57.0
       - run: npx playwright install chromium
       - name: Actual application browser tests
