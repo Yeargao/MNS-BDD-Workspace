@@ -63,3 +63,7 @@
 
 狀態使用：待核對、待處理、執行中、實作完成待驗證、驗收通過、遠端同步、已整合、阻塞。更新時附證據，不要以規劃或文件當作實作完成。
 
+
+## Latest verified run
+
+Source `2734379efdbef440098f24ab28d0b6d3b1a823a3`: [model CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022608) and [application CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488) succeeded. 846/846 upstream tests and 10/10 integration cases; actual browser Station rename, port-side edit, SVG and project save/open scenario passed. [Evidence artifact](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488/artifacts/16902086349). Per-row GUI checks and external contract acceptance remain distinct from this scenario. Earlier port-hit blocker is resolved for the tested path.

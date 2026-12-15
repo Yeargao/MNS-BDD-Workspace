@@ -26,5 +26,5 @@ Open Block Definition Diagram → **Open Library BDD** → **Load Station exampl
 - [Browser scenario](tests/integration/workspace.browser.mjs)
 - [M report](docs/M_REPORT.md), [N report](docs/N_REPORT.md), [S report](docs/S_REPORT.md)
 
-Actual first application CI: 846/846 upstream tests and build passed; model integration 10/10 passed; browser stopped at IBD port hit testing; rerun after correction. External library interoperability and full per-feature teacher acceptance are not claimed.
+Verified source commit: `2734379efdbef440098f24ab28d0b6d3b1a823a3`. [Application CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488) passed: 846/846 upstream tests, typecheck, build, M/N/S tests and integrated browser scenario. [Model CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022608) passed. [BDD/IBD screenshots, SVG and project JSON](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488/artifacts/16902086349). External library interoperability and full per-feature teacher acceptance are not claimed.
 
