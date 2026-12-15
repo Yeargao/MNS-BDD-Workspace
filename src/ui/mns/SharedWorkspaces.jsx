@@ -26,7 +26,7 @@ export function StructureProvider({children,readEvidence}){
 }
 function StructuredBDD(){
  const ctx=useContext(Context),lib=ctx.lib;
- const [chosen,setChosen]=useState(''),[chosenView,setChosenView]=useState(''),[notice,setNotice]=useState(''),[packageName,setPackageName]=useState('');
+ const [chosen,setChosen]=useState(''),[chosenView,setChosenView]=useState(''),[notice,setNotice]=useState(''),[packageName,setPackageName]=useState(''),[packageId,setPackageId]=useState(''),[packageRename,setPackageRename]=useState('');
  const view=byId(lib.views,chosenView)??lib.views[0],viewId=view?.id;
  const definition=byId(lib.definitions,chosen)??lib.definitions[0],ownerId=definition?.id;
  const classRoot=useRef(null),drawingRoot=useRef(null),sEditor=useRef(null),lastS=useRef(null),ctxRef=useRef(ctx),viewRef=useRef(viewId);
@@ -70,6 +70,10 @@ function StructuredBDD(){
    <aside className="mns-declarations">
     <h2>Structure Library</h2>
     <form onSubmit={e=>{e.preventDefault();guard(()=>{const record={id:id('pkg'),name:packageName.trim()};ctx.update(p=>B.transact(p,[{op:'create',collection:'packages',id:record.id,record}]));setPackageName('')})}}><label>Package name <input required value={packageName} onChange={e=>setPackageName(e.target.value)}/></label><button>Create package</button></form>
+    {lib.packages.length>0&&<form onSubmit={e=>{e.preventDefault();guard(()=>ctx.update(p=>B.transact(p,[{op:'update',collection:'packages',id:packageId,patch:{name:packageRename.trim()}}])))}}>
+      <label>Existing package<select required value={packageId} onChange={e=>{setPackageId(e.target.value);setPackageRename(byId(lib.packages,e.target.value)?.name??'')}}><option value="">Select package</option>{lib.packages.map(p=><option key={p.id} value={p.id}>{M.qualifiedName(lib,p.id)}</option>)}</select></label>
+      <label>Rename package<input required value={packageRename} onChange={e=>setPackageRename(e.target.value)}/></label><button>Save package name</button>
+    </form>}
     <div ref={classRoot} className="mns-classifiers"/>
     {definition&&<div className="mns-features"><h2>Declarations · {definition.name}</h2>
      <LegacyBindingPanel key={'legacy-'+ownerId} lib={lib} ownerId={ownerId} update={ctx.update}/>

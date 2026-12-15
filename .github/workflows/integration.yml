@@ -22,3 +22,4 @@ jobs:
       - run: node tests/integration/integration.test.mjs
       - run: node tests/integration/remaining.test.mjs
       - run: node tests/integration/feature-matrix.test.mjs
+      - run: node tests/integration/feature-edits.test.mjs
