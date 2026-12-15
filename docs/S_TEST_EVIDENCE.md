@@ -1,6 +1,13 @@
-# S group engine test evidence
+# S group test evidence
 
-Executed 2026-12-15 in ChatGPT's isolated JavaScript runtime, by fetching the prior committed source and applying the changes, evaluating the exact modified source and suite before committing. 19/19 passed. Reproduce with Node 22+: `node tests/s-group/relationship-engine.test.mjs`. Node/CI, TypeScript/React and browser tests have not yet been executed. This is an isolated projection, not the integrated application.
+Executed 2026-12-15 in ChatGPT's isolated V8 JavaScript runtime. The exact engine and command functions and respective test suites were evaluated; 19/19 engine tests and 5/5 command tests passed (24 total). Reproducible Node commands:
+
+```sh
+node tests/s-group/relationship-engine.test.mjs
+node tests/s-group/relationship-commands.test.mjs
+```
+
+Node CLI, CI, TypeScript/React build and browser have not yet been executed; the result is isolated code testing, not application acceptance.
 
 - PASS: S02/T01 three compositions, one Sensor identity, two property IDs
 - PASS: S09 parallel routes and stable IDs
@@ -21,5 +28,8 @@ Executed 2026-12-15 in ChatGPT's isolated JavaScript runtime, by fetching the pr
 - PASS: S10 shared generalization trunk retains member IDs
 - PASS: validated snapshot rejects malformed geometry and identities
 - PASS: interactive hit areas are not present in exported SVG
-
-Upstream reference: ATOMIC-138/UML-Behavioral-Diagram-Stage2@991f52933eea724e36b02014e9746b593503e033. Workspace baseline is docs-only at 7596a6877daa967b3809ac01c0d4a2d8b58fb2d7.
+- PASS: direct add/edit/end/reconnect with undo/redo
+- PASS: view hide/reveal and geometry-only command leave semantic records intact
+- PASS: invalid command is atomic; redo cleared by new command
+- PASS: delete preview, remove relationship and restore via undo
+- PASS: delete removes only its branch membership

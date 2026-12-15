@@ -228,7 +228,7 @@ export function makeRelationshipEngine(){
     for(const s of sets){const members=visible.filter(r=>s.relationshipIds.includes(r.id));if(members.length){const p=route(members[0],visible,view)?.at(-1);if(p)lines.push(label(s.name+" {"+(s.disjoint?"disjoint":"overlapping")+", "+(s.complete?"complete":"incomplete")+"}",{x:p.x+16,y:p.y-16},{},"start"));}}
     return defs(prefix)+lines.join("");
   }
-  function exportSvg(records,definitions,view,options={}){
+  function renderSvg(records,definitions,view,options={}){
     const hidden=new Set(view.hidden??[]);
     const boxes=definitions.filter(d=>view.boxes[d.id]&&!hidden.has(d.id)).map(d=>({d,b:view.boxes[d.id]}));
     const points=boxes.flatMap(({b})=>[{x:b.x,y:b.y},{x:b.x+b.width,y:b.y+b.height}]);
@@ -239,8 +239,9 @@ export function makeRelationshipEngine(){
     if(!points.length)points.push({x:0,y:0},{x:100,y:100});
     const x=Math.min(...points.map(p=>p.x))-90,y=Math.min(...points.map(p=>p.y))-90,w=Math.max(...points.map(p=>p.x))-x+90,h=Math.max(...points.map(p=>p.y))-y+90;
     const nodes=boxes.map(({d,b})=>'<g data-bdd-block="'+esc(d.id)+'" transform="translate('+b.x+' '+b.y+')"><rect width="'+b.width+'" height="'+b.height+'" fill="white" stroke="#26374a"/><text x="'+b.width/2+'" y="22" text-anchor="middle" font-size="13">«'+esc(d.kind??"block")+'»</text><text x="'+b.width/2+'" y="43" text-anchor="middle" font-size="15" font-weight="bold">'+esc(d.name)+'</text>'+((d.lines??[]).length?'<line x1="0" x2="'+b.width+'" y1="58" y2="58" stroke="#26374a"/>'+d.lines.map((line,i)=>'<text x="14" y="'+(78+18*i)+'" font-size="13">'+esc(line)+'</text>').join(""):"")+'</g>').join("");
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(" ")+'" width="'+w+'" height="'+h+'" font-family="sans-serif">'+renderRelationships(records,definitions,view,{...options,interactive:false})+nodes+'</svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(" ")+'" width="'+w+'" height="'+h+'" font-family="sans-serif">'+renderRelationships(records,definitions,view,options)+nodes+'</svg>';
   }
+  function exportSvg(records,definitions,view,options={}){return renderSvg(records,definitions,view,{...options,interactive:false});}
   function migrateV1(doc){
     if(doc.version!==1||!Array.isArray(doc.blocks)||!Array.isArray(doc.relationships))fail("Expected legacy BDD");
     const definitions=doc.blocks.map(b=>({id:b.id,name:b.name,kind:"block",lines:String(b.values??"").split(/\r?\n/).filter(Boolean),legacyValues:b.values??""}));
@@ -249,6 +250,6 @@ export function makeRelationshipEngine(){
     for(const b of doc.blocks)initial.boxes[b.id]={...initial.boxes[b.id],x:b.x,y:b.y};
     return {definitions,records,view:initial,sets:[]};
   }
-  return {kinds,makeEnd,validate,addRelationship,editRelationship,editEnd,validateSets,freshView,editView,route,branchGeometry,readSnapshot,renderRelationships,exportSvg,migrateV1};
+  return {kinds,makeEnd,validate,addRelationship,editRelationship,editEnd,validateSets,freshView,editView,route,branchGeometry,readSnapshot,renderRelationships,renderSvg,exportSvg,migrateV1};
 }
 export const engine = makeRelationshipEngine();
