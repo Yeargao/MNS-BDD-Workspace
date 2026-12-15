@@ -33,3 +33,15 @@ Node CLI, CI, TypeScript/React build and browser have not yet been executed; the
 - PASS: invalid command is atomic; redo cleared by new command
 - PASS: delete preview, remove relationship and restore via undo
 - PASS: delete removes only its branch membership
+
+## Cross-group adapter test
+
+Actual M source and Station fixture fetched from `61d636fd239cf78ece231aaaaf00e8bbbefc57fd`; executed 7/7 in isolated V8. Reproduce after M is available: `node tests/s-group/m-adapter.test.mjs [M-model-path] [Station-fixture-path]`.
+
+- PASS: M/S actual Station model: three relationships, two Sensor role references, existing end IDs
+- PASS: M/S edit end writes authoritative role, leaves second role untouched and survives M save/reopen
+- PASS: M/S rename shared classifier in M refreshes labels without duplicating role/type
+- PASS: M/S composition direct creation creates authoritative role and relation atomically
+- PASS: M/S view edits persist without semantic mutation and hide/reveal preserves role records
+- PASS: M/S separate delete policy rejects linked role removal without authority
+- PASS: M/S legacy migration preserves text and layout through actual M reader
