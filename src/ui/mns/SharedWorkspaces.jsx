@@ -73,7 +73,7 @@ function StructuredBDD(){
     <div ref={classRoot} className="mns-classifiers"/>
     {definition&&<div className="mns-features"><h2>Declarations · {definition.name}</h2>
      <LegacyBindingPanel key={'legacy-'+ownerId} lib={lib} ownerId={ownerId} update={ctx.update}/>
-     <FeatureInspector key={ownerId} store={B.projectN(lib)} ownerId={ownerId} onChange={next=>ctx.update(p=>B.applyNProjection(p,next))} makeId={()=>id('feature')} onNavigate={setChosen} view={settings} onViewChange={next=>guard(()=>ctx.update(p=>B.updateCompartment(p,viewId,ownerId,next)))}/>
+     <FeatureInspector key={ownerId} store={B.projectN(lib)} literalNames={Object.fromEntries(lib.features.filter(f=>f.kind==="literal").map(f=>[f.id,f.name]))} ownerId={ownerId} onChange={next=>ctx.update(p=>B.applyNProjection(p,next))} makeId={()=>id('feature')} onNavigate={setChosen} view={settings} onViewChange={next=>guard(()=>ctx.update(p=>B.updateCompartment(p,viewId,ownerId,next)))}/>
     </div>}
     <InteractionBindingPanel lib={lib} readEvidence={ctx.readEvidence} update={ctx.update}/>
    </aside>

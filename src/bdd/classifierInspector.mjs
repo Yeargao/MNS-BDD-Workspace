@@ -52,8 +52,9 @@ export function mountClassifierInspector(root,{getLibrary,onChange,definitionId,
  if(d.legacyText!==undefined){const legacy=area(form,"Original unresolved V1 text",d.legacyText);legacy.readOnly=true}
  submit(form,"Save declaration",()=>run(()=>{const t=JSON.parse(tags.value);if(!t||Array.isArray(t)||typeof t!=="object")throw Error("Tags must be a JSON object");const patch={name:n.value.trim(),ownerId:own.value||null,abstract:abs.checked,visibility:visibility.value||null,stereotypes:stereo.value.split(",").map(s=>s.trim()).filter(Boolean),tags:t};for(const [k,e] of Object.entries(refs))patch[k]=e.value||null;if(symbol)patch.symbol=symbol.value;if(expressions)patch.expressions=expressions.value.split(/\r?\n/).filter(Boolean);edit([{op:"update",collection:"definitions",id:d.id,patch}])}));
  root.append(form);
- const featureKind=specialKinds[d.kind],orderField=listFields[d.kind];
- if(featureKind){
+ const primaryKind=specialKinds[d.kind];
+ for(const featureKind of [primaryKind,...(d.kind==="associationBlock"?["connectorProperty"]:[])].filter(Boolean)){
+ const orderField=featureKind==="connectorProperty"?"connectorPropertyIds":listFields[d.kind];
  const section=node("section");section.append(node("h3","Owned "+featureKind+" records"));
  let features=p.features.filter(f=>f.ownerId===d.id&&f.kind===featureKind);
  if(orderField){const order=d[orderField]??[];features.sort((a,b)=>(order.indexOf(a.id)<0?Infinity:order.indexOf(a.id))-(order.indexOf(b.id)<0?Infinity:order.indexOf(b.id)))}
@@ -62,7 +63,9 @@ export function mountClassifierInspector(root,{getLibrary,onChange,definitionId,
  const type=featureKind==="literal"?null:select(row,"Type",defs,f?.typeId??"");
  const slot=featureKind==="slot"?select(row,"Defining feature",[["","—"],...p.features.filter(x=>x.ownerId===d.classifierId).map(x=>[x.id,x.name])],f?.definingFeatureId??""):null;
  const val=featureKind==="slot"?input(row,"Value",f?.defaultValue??""):null;
- submit(row,f?"Save feature":"Add feature",()=>run(()=>{const id=f?.id??makeId(getLibrary(),"feature"),patch={name:fn.value.trim(),...(type?{typeId:type.value||null}:{}),...(slot?{definingFeatureId:slot.value||null}:{}),...(val?{defaultValue:val.value}:{})};const edits=f?[{op:"update",collection:"features",id,patch}]:[{op:"create",collection:"features",id,record:{id,ownerId:d.id,kind:featureKind,...patch}}];if(!f&&orderField)edits.push({op:"update",collection:"definitions",id:d.id,patch:{[orderField]:[...(d[orderField]??[]),id]}});edit(edits)}));
+ const links=(p.ibdContexts??[]).flatMap(c=>(c.connectors??[]).map(link=>[JSON.stringify([c.id,link.id]),c.id+" / "+link.id]));
+ const connector=featureKind==="connectorProperty"?select(row,"Structural connector",[["","—"],...links],f?.connectorId?JSON.stringify([f.ibdContextId,f.connectorId]):""):null;
+ submit(row,f?"Save feature":"Add feature",()=>run(()=>{const id=f?.id??makeId(getLibrary(),"feature"),patch={name:fn.value.trim(),...(type?{typeId:type.value||null}:{}),...(slot?{definingFeatureId:slot.value||null}:{}),...(val?{defaultValue:val.value}:{}),...(connector?(()=>{const [ibdContextId,connectorId]=connector.value?JSON.parse(connector.value):[null,null];return {ibdContextId,connectorId}})():{})};const edits=f?[{op:"update",collection:"features",id,patch}]:[{op:"create",collection:"features",id,record:{id,ownerId:d.id,kind:featureKind,...patch}}];if(!f&&orderField)edits.push({op:"update",collection:"definitions",id:d.id,patch:{[orderField]:[...(d[orderField]??[]),id]}});edit(edits)}));
  if(f){row.append(button("Remove",()=>run(()=>{const edits=[{op:"delete",collection:"features",id:f.id}];if(orderField)edits.push({op:"update",collection:"definitions",id:d.id,patch:{[orderField]:(d[orderField]??[]).filter(id=>id!==f.id)}});edit(edits)})));
  if(orderField){for(const delta of [-1,1])row.append(button(delta<0?"Up":"Down",()=>run(()=>{const ids=[...(d[orderField]??[])];const i=ids.indexOf(f.id),j=i+delta;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];edit([{op:"update",collection:"definitions",id:d.id,patch:{[orderField]:ids}}])})))}}
  return row;

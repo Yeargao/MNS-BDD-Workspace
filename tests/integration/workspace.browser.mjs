@@ -67,6 +67,36 @@ try{
  await freshPage.screenshot({path:out+'/legacy-binding.png'});
  const legacyDownload=freshPage.waitForEvent('download');await freshPage.getByRole('button',{name:'Save Library JSON'}).click();await(await legacyDownload).saveAs(out+'/migrated.json');
  const migrated=JSON.parse(await readFile(out+'/migrated.json','utf8'));assert.equal(migrated.legacyBindings.length,1);assert.equal(migrated.features[0].typeId,'real');assert.equal(migrated.definitions[0].legacyText,legacy.blocks[0].values);assert.deepEqual(migrated.views[0].geometry.legacy,{x:17,y:33});
+ // T03 / T05: exercise the actual inspector, not only direct model commands.
+ await freshPage.locator('.app-header input[type=file]').setInputFiles('fixtures/integration/station.json');
+ const freshBdd=freshPage.getByRole('region',{name:'Library BDD workspace'});
+ await freshBdd.locator('[data-bdd-block="B4"]').waitFor();
+ await freshBdd.locator('.mns-classifiers').getByLabel('Selected classifier').selectOption('B4');
+ const inherited=freshBdd.locator('.mns-features').getByRole('button',{name:'sampleRate · inherited · value'});
+ await inherited.waitFor();await inherited.locator('..').getByRole('button',{name:'Redefine locally'}).click();
+ await freshBdd.locator('.mns-features').getByRole('button',{name:'sampleRate · declared · value'}).waitFor();
+ await freshBdd.locator('.mns-classifiers').getByLabel('Selected classifier').selectOption('B2');
+ await freshBdd.locator('.mns-features').getByRole('button',{name:'sampleRate · declared · value'}).waitFor();
+ const inspector=freshBdd.locator('.s-inspector');
+ await inspector.getByText('Create relationship',{exact:true}).click();
+ const create=inspector.locator('form[data-form="add"]');
+ await create.getByLabel('Stable ID').fill('browser-reflexive');
+ await create.getByLabel('Source classifier').selectOption('B2');await create.getByLabel('Target classifier').selectOption('B2');
+ await create.getByLabel('Source role').fill('parent');await create.getByLabel('Target role').fill('child');await create.getByRole('button',{name:'Create'}).click();
+ await freshBdd.locator('[data-bdd-relationship="browser-reflexive"]').waitFor();
+ const end=inspector.locator('form[data-form="end1"]');await end.getByLabel('Upper (* allowed)').fill('*');await end.getByLabel('Navigability').selectOption('navigable');await end.getByRole('button',{name:'Apply'}).click();
+ await inspector.getByText('View geometry',{exact:true}).click();
+ const geom=inspector.locator('form[data-form="link-view"]');await geom.locator('textarea[name="labelOffsets"]').fill(JSON.stringify({'browser-reflexive:target:role':{x:12,y:8}}));await geom.getByRole('button',{name:'Apply'}).click();
+ await freshPage.screenshot({path:out+'/inheritance-reflexive.png'});
+ const reflexDownload=freshPage.waitForEvent('download');await freshBdd.getByRole('button',{name:'Save Library JSON'}).click();await(await reflexDownload).saveAs(out+'/reflexive.json');
+ const reflex=JSON.parse(await readFile(out+'/reflexive.json','utf8'));const relation=reflex.relationships.find(r=>r.id==='browser-reflexive');assert.equal(relation.ends[1].upper,'*');assert.equal(relation.ends[0].role,'parent');assert.equal(relation.ends[1].navigability,'navigable');assert.deepEqual(reflex.views[0].sRelationshipView.links['browser-reflexive'].labelOffsets['browser-reflexive:target:role'],{x:12,y:8});
+ // Load the full feature fixture in the real application, capture its diagram, and check actual SVG DOM.
+ await freshPage.locator('.app-header input[type=file]').setInputFiles('fixtures/integration/all-features.json');
+ await freshBdd.locator('[data-bdd-block="Instance"]').waitFor();
+ for(const id of ['Mode','Limit','Link','Iface','I1','B5','Nested'])await freshBdd.locator('[data-bdd-block="'+id+'"]').waitFor();
+ for(const id of ['A','Agg','Dep','Contain','Realize','Required','Provided'])await freshBdd.locator('[data-bdd-relationship="'+id+'"]').waitFor();
+ await freshBdd.locator('[data-bdd-branch="branch"]').waitFor();
+ await freshPage.screenshot({path:out+'/all-features.png'});
  await freshPage.close();
  assert.deepEqual(errors,[]);console.log('PASS integrated actual BDD/IBD edits, SVG, project save and Smart Open');
 }finally{await browser.close()}

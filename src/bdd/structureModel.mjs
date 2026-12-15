@@ -19,7 +19,7 @@ function validate(p){
  if(!KINDS.includes(d.kind)||typeof d.name!=="string"||!d.name.trim())fail("Invalid definition "+d.id);
  if(d.ownerId!=null&&!ns.has(d.ownerId)&&!ds.has(d.ownerId))fail("Invalid namespace");
  for(const k of ["baseTypeId","unitId","quantityKindId","classifierId"])requireRef(ds,d[k],k);
- for(const k of ["literalIds","parameterIds","slotIds","participantIds"])for(const id of d[k]??[]){requireRef(fs,id,k);if(fs.get(id).ownerId!==d.id)fail("Wrong feature owner "+id)}
+ for(const k of ["literalIds","parameterIds","slotIds","participantIds","connectorPropertyIds"])for(const id of d[k]??[]){requireRef(fs,id,k);if(fs.get(id).ownerId!==d.id)fail("Wrong feature owner "+id)}
  if(d.unitId!=null&&ds.get(d.unitId).kind!=="unit")fail("Expected unit");
  if(d.quantityKindId!=null&&ds.get(d.quantityKindId).kind!=="quantityKind")fail("Expected quantity kind");
  if(d.abstract!=null&&typeof d.abstract!=="boolean")fail("Invalid abstract flag");

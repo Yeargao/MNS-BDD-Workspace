@@ -33,8 +33,15 @@ export function featureLines(lib,id,viewId){
  const n=projectN(lib),v=byId(lib.views,viewId),d=byId(lib.definitions,id);
  const groups=N.compartments(n,id,v?.compartments?.[id]??{});
  for(const group of groups)for(const row of group.rows){const feature=byId(lib.features,row.id);if(feature?.defaultLiteralId){const literal=byId(lib.features,feature.defaultLiteralId);if(literal)row.text+=" = "+literal.name;}}
- const extra=M.inheritedFeatures(lib,id).filter(f=>!nFeature(lib,f)).map(f=>M.featureText(lib,f));
- const special=[d.abstract?"{abstract}":null,...(d.stereotypes??[]).map(x=>"«"+x+"»"),...Object.entries(d.tags??{}).map(([k,v])=>k+" = "+String(v)),d.unitId?"unit: "+byId(lib.definitions,d.unitId)?.name:null,d.quantityKindId?"quantity: "+byId(lib.definitions,d.quantityKindId)?.name:null,...(d.expressions??[])];
+ const settings=v?.compartments?.[id]??{};
+ const order=[...(d.literalIds??[]),...(d.parameterIds??[]),...(d.participantIds??[]),...(d.connectorPropertyIds??[]),...(d.slotIds??[])];
+ const extra=M.inheritedFeatures(lib,id).filter(f=>!nFeature(lib,f)&&(settings.inherited!==false||!f.inherited)).sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):order.length)-(order.includes(b.id)?order.indexOf(b.id):order.length)).map(f=>{
+  const kind={literal:"literals",payload:"payload",parameter:"parameters",participant:"participants",connectorProperty:"connector properties",slot:"slots"}[f.kind];
+  const linked=f.definingFeatureId?byId(lib.features,f.definingFeatureId)?.name:null;
+  return (kind?"["+kind+"] ":"")+M.featureText(lib,f)+(linked?" {slot of "+linked+"}":"");
+ });
+ const ports=groups.find(g=>g.name==="ports");if(ports){for(const row of [...ports.rows]){const children=(id,depth)=>n.features.filter(f=>f.ownerId===id&&["port","flow"].includes(f.kind)).flatMap(f=>[{id:f.id,text:"  ".repeat(depth)+N.label(n,f)},...children(f.id,depth+1)]);const i=ports.rows.indexOf(row);ports.rows.splice(i+1,0,...children(row.id,1));}}
+ const special=[d.ownerId?"qualified: "+M.qualifiedName(lib,d.id):null,d.symbol?"symbol: "+d.symbol:null,d.baseTypeId?"base: "+byId(lib.definitions,d.baseTypeId)?.name:null,d.classifierId?"classifier: "+byId(lib.definitions,d.classifierId)?.name:null,d.abstract?"{abstract}":null,...(d.stereotypes??[]).map(x=>"«"+x+"»"),...Object.entries(d.tags??{}).map(([k,v])=>k+" = "+(typeof v==="object"?JSON.stringify(v):String(v))),d.unitId?"unit: "+byId(lib.definitions,d.unitId)?.name:null,d.quantityKindId?"quantity: "+byId(lib.definitions,d.quantityKindId)?.name:null,...(d.expressions??[])];
  return [...special.filter(Boolean),...unresolvedLegacyLines(lib,id).map(row=>row.text),...extra,...groups.flatMap(g=>["— "+g.name+" —",...g.rows.map(row=>row.text)])].flatMap(x=>String(x).split(/\r?\n/));
 }
 export function projectS(lib,viewId){
@@ -76,6 +83,12 @@ export function validateIntegrated(lib){
  const lineKeys=(lib.legacyBindings??[]).map(e=>JSON.stringify([e.ownerId,e.line]));
  check(new Set(lineKeys).size===lineKeys.length,"Duplicate legacy binding");
  for(const u of lib.uses??[])if(u.source){check(typeof u.source.workspace==="string"&&typeof u.source.interactionId==="string","Invalid interaction source");check(Array.isArray(u.arguments)&&u.arguments.every(a=>typeof a==="string"),"Invalid actual arguments");}
+ for(const r of lib.relationships){
+  if(r.associationBlockId)check(byId(lib.definitions,r.associationBlockId)?.kind==="associationBlock","Expected association block");
+  for(const id of r.participantPropertyIds??[]){const f=byId(lib.features,id);check(f?.kind==="participant"&&(!r.associationBlockId||f.ownerId===r.associationBlockId),"Invalid participant property "+id);}
+  for(const id of r.connectorPropertyIds??[]){const f=byId(lib.features,id);check(f?.kind==="connectorProperty"&&(!r.associationBlockId||f.ownerId===r.associationBlockId),"Invalid connector property "+id);}
+ }
+ for(const f of lib.features.filter(f=>f.kind==="connectorProperty"&&f.connectorId)){const c=byId(lib.ibdContexts??[],f.ibdContextId);check(byId(c?.connectors??[],f.connectorId),"Missing structural connector "+f.connectorId);}
  for(const v of lib.views)projectS(lib,v.id);
  return lib;
 }

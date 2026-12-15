@@ -53,12 +53,12 @@ function flip(d){return {in:"out",out:"in",provided:"required",required:"provide
 
 function label(s,f,conjugated=false){
  const name=id=>s.definitions.find(d=>d.id===id)?.name??id, mult=b=>b?`[${b.lower}..${b.upper}]`:"", dir=d=>conjugated?flip(d):d;
- let t=f.name+(f.typeId?`: ${name(f.localTypeId??f.typeId)}${mult(f.bounds)}`:"")+(f.defaultValue===undefined?"":` = ${f.defaultValue}`);
+ let t=f.name+(f.typeId?`: ${name(f.localTypeId??f.typeId)}${mult(f.bounds)}`:"")+(f.defaultValue==null?"":` = ${f.defaultValue}`);
  if(f.kind==="operation"){const ps=parameters(s,f.id),r=ps.find(p=>p.direction==="return");t=f.name+"("+ps.filter(p=>p.direction!=="return").map(p=>p.direction+" "+label(s,p)).join(", ")+")"+(r?": "+name(r.typeId)+mult(r.bounds):"")}
  if(f.kind==="port")t=`«${f.portKind}» ${f.name}: ${f.conjugated?"~":""}${name(f.typeId)}${mult(f.bounds)}`;
  if(f.kind==="flow")t=dir(f.direction)+" "+t;
  if(f.kind==="reception")t+=" «signal» "+name(f.signalId);
- if(f.kind==="constraint")t+=" {"+f.expression+"}";
+ if(f.kind==="constraint")t+=" {"+f.expression+"}"+(f.note?" [note: "+f.note+"]":"");
  if(f.kind==="behavior")t+=" («"+f.behaviorRole+"» "+name(f.behaviorId)+")";
  if(f.kind==="boundReference")t+=" {bound "+f.path.map(id=>s.features.find(p=>p.id===id)?.name).join(".")+mult(f.pathBounds)+"}";
  const mods=[...(f.modifiers??[]),...(f.subsetIds??[]).map(id=>"subsets "+id),...(f.redefinedIds??[]).map(id=>"redefines "+id)];if(f.localTypeId)mods.push("base "+name(f.typeId));

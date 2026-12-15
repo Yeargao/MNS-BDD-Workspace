@@ -21,3 +21,4 @@ jobs:
       - run: node tests/s-group/m-adapter.test.mjs
       - run: node tests/integration/integration.test.mjs
       - run: node tests/integration/remaining.test.mjs
+      - run: node tests/integration/feature-matrix.test.mjs
