@@ -1,0 +1,57 @@
+name: MNS unified application
+on:
+  push:
+    branches: [bdd/integration]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mns-integration-app
+  cancel-in-progress: false
+jobs:
+  app:
+    if: github.ref == 'refs/heads/bdd/integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Import pinned upstream application without overwriting group files
+        run: |
+          if [ ! -f package.json ]; then
+            bash scripts/import-mns-upstream.sh
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add src public tests fixtures scripts index.html package.json package-lock.json tsconfig.json vite.config.ts .gitignore
+            git commit -m 'Import pinned upstream UML app and wire shared MNS workspaces'
+            git push origin HEAD:refs/heads/bdd/integration
+          fi
+          git rev-parse HEAD
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: |
+          node tests/m/structureModel.test.mjs
+          node src/bdd/n-features/features.test.mjs
+          node tests/s-group/relationship-engine.test.mjs
+          node tests/s-group/relationship-commands.test.mjs
+          node tests/s-group/m-adapter.test.mjs
+          node tests/integration/integration.test.mjs
+      - run: npm install --no-save --no-package-lock playwright@1.57.0
+      - run: npx playwright install chromium
+      - name: Actual application browser tests
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/mns-vite.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173 >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/integration/workspace.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mns-app-evidence
+          path: test-evidence/integration/

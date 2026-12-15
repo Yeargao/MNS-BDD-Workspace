@@ -36,7 +36,10 @@ export function featureLines(lib,id,viewId){
  const special=[d.abstract?"{abstract}":null,...(d.stereotypes??[]).map(x=>"«"+x+"»"),...Object.entries(d.tags??{}).map(([k,v])=>k+" = "+String(v)),d.unitId?"unit: "+byId(lib.definitions,d.unitId)?.name:null,d.quantityKindId?"quantity: "+byId(lib.definitions,d.quantityKindId)?.name:null,...(d.expressions??[])];
  return [...special.filter(Boolean),...(d.legacyText?[d.legacyText]:[]),...extra,...groups.flatMap(g=>["— "+g.name+" —",...g.rows.map(row=>row.text)])].flatMap(x=>String(x).split(/\r?\n/));
 }
-export function projectS(lib,viewId){return mAdapter.projectM(M,lib,viewId,{featureLines:(p,id)=>featureLines(p,id,viewId)})}
+export function projectS(lib,viewId){
+ const s=mAdapter.projectM(M,lib,viewId,{featureLines:(p,id)=>featureLines(p,id,viewId)});
+ return {...s,frame:M.generateBDD(lib,viewId).frame,definitions:s.definitions.map(d=>({...d,abstract:!!byId(lib.definitions,d.id)?.abstract}))};
+}
 export function occurrenceId(roleId,path){return "port:"+JSON.stringify([roleId,path])}
 export function projectIBD(lib,contextId){
  const context=byId(lib.ibdContexts??[],contextId);check(context,"Unknown IBD context");
@@ -110,4 +113,18 @@ export function editPortSide(lib,contextId,portId,side){
 }
 export function read(text){return validateIntegrated(M.readLibrary(text))}
 export function write(lib){return M.writeLibrary(validateIntegrated(lib))}
-export function svg(lib,viewId){const p=projectS(lib,viewId);return engine.exportSvg(p.records,p.definitions,p.view,{sets:p.sets})}
+export function svg(lib,viewId){const p=projectS(lib,viewId);return engine.exportSvg(p.records,p.definitions,p.view,{sets:p.sets,frame:p.frame})}
+
+export function createIBDContext(lib,id,subjectId){
+ const out=copy(lib);out.ibdContexts=[...(out.ibdContexts??[]),{id,subjectId,connectors:[],portSides:{},partGeometry:{}}];return validateIntegrated(out);
+}
+export function editIBDContext(lib,contextId,patch){
+ const out=copy(lib),c=byId(out.ibdContexts??[],contextId);check(c,"Unknown context");
+ check(Object.keys(patch).every(k=>["partGeometry","portSides","connectors"].includes(k)),"Immutable context identity");
+ Object.assign(c,copy(patch));
+ const p=projectIBD(out,contextId);
+ for(const a of Object.values(c.partGeometry??{}))check(Number.isFinite(a.x)&&Number.isFinite(a.y),"Invalid IBD geometry");
+ const connectorIds=new Set([...p.parts,...p.ports].map(a=>a.id));
+ for(const link of p.connectors){check(!connectorIds.has(link.id),"Duplicate IBD identity");connectorIds.add(link.id)}
+ return validateIntegrated(out);
+}

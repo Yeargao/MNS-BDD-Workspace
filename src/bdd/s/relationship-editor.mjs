@@ -20,14 +20,14 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
   const history=commands.makeHistory(initial);
   let selected=null,selectedBlock=null,compact=true,viewport=null,drag=null;
   let live=true;
-  root.innerHTML='<div class="s-toolbar"><strong>BDD · S group</strong> <span data-status aria-live="polite"></span></div><div class="s-toolbar" data-toolbar></div><div class="s-workspace"><div class="s-canvas" data-canvas></div><aside class="s-inspector" data-inspector></aside></div>';
+  root.innerHTML='<div class="s-toolbar"><strong>BDD · relationships and layout</strong> <span data-status aria-live="polite"></span></div><div class="s-toolbar" data-toolbar></div><div class="s-workspace"><div class="s-canvas" data-canvas></div><aside class="s-inspector" data-inspector></aside></div>';
   const canvas=root.querySelector('[data-canvas]'),inspector=root.querySelector('[data-inspector]'),toolbar=root.querySelector('[data-toolbar]'),status=root.querySelector('[data-status]');
   const state=()=>history.snapshot;
   const message=m=>{status.textContent=m};
   function commit(cmd){if(onCommand)history.replace(onCommand(cmd));else history.dispatch(cmd);onChange(state());render();message('Updated · '+cmd.type)}
   function replace(next){history.replace(next);selected=null;selectedBlock=null;viewport=null;onChange(state());render()}
   function renderCanvas(s){
-    canvas.innerHTML=engine.renderSvg(s.records,s.definitions,s.view,{sets:s.sets,compactInterfaces:compact,interactive:true});
+    canvas.innerHTML=engine.renderSvg(s.records,s.definitions,s.view,{sets:s.sets,frame:s.frame,compactInterfaces:compact,interactive:true});
     const svg=canvas.querySelector('svg');svg.removeAttribute('width');svg.removeAttribute('height');svg.setAttribute('width','100%');svg.setAttribute('height','100%');
     if(viewport)svg.setAttribute('viewBox',viewport.join(' '));else viewport=svg.getAttribute('viewBox').split(/\s+/).map(Number);
     for(const g of svg.querySelectorAll('[data-bdd-block]')){g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',s.definitions.find(d=>d.id===g.dataset.bddBlock)?.name??g.dataset.bddBlock)}
@@ -94,7 +94,7 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
         case 'regenerate':viewport=null;commit({type:'regenerate'});break;
         case 'fresh':if(confirm('Discard manual geometry, keeping all declarations?')){viewport=null;commit({type:'regenerate',discardGeometry:true})}break;
         case 'save':download(onSerialize?'bdd-library.json':'bdd-s-projection.json',onSerialize?onSerialize():json(s),'application/json');break;
-        case 'export':download('bdd.svg',engine.exportSvg(s.records,s.definitions,s.view,{sets:s.sets,compactInterfaces:compact}),'image/svg+xml');break;
+        case 'export':download('bdd.svg',engine.exportSvg(s.records,s.definitions,s.view,{sets:s.sets,frame:s.frame,compactInterfaces:compact}),'image/svg+xml');break;
         case 'hide':case 'reveal':commit({type:btn.dataset.action,id:selected});break;
         case 'delete':if(confirm('Delete relationship '+selected+'? This is not a hide operation.')){const id=selected;selected=null;commit({type:'delete-relationship',id})}break;
         case 'impact':message(json(commands.impact(s,selectedBlock)));break;
