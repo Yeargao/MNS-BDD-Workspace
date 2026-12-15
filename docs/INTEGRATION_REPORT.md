@@ -21,17 +21,17 @@ BDD → Open Library BDD → Load Station example. Change Sensor to Probe, role 
 
 ## Test evidence
 
-Verified source: `2734379efdbef440098f24ab28d0b6d3b1a823a3`. [Unified application CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488) and [model CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022608) both succeeded. Original regression: 846/846 tests in 77 files. Integrated model: 10/10 cases plus original M/N/S checks. Build and typecheck passed. Chromium actual application scenario passed; artifacts: [BDD, IBD, SVG and project JSON](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49583022488/artifacts/16902086349).
+Latest verified: [model CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49588189971) passed 52/52 model/notation assertions and 52/52 edit/save/reload/regenerate assertions, as well as original M/N/S and integration tests. [Application CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49587313992) passed 848/848 Vitest tests, typecheck/build, and the expanded T01–T06 browser scenario. [11 core evidence files](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49586944044/artifacts/16900259813). The new 52-row GUI matrix is implemented; initial run 49587806255 reached the M01 frame update but failed because two title elements matched the locator. The test selector was narrowed in 3819e83808eebb184392438ba7416403fd05697e; [rerun](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49588189974) was in progress when checked. Do not claim all 52 GUI scenarios passed until confirmed. Standalone external Structure/Condition/Process contracts are absent in pinned upstream; the assignment-permitted canonical in-memory structure and actual upstream Interaction Library adapter are used. No main merge or deployment.
 
-| Acceptance | Evidence | Remaining |
-|---|---|---|
-| T01 Library only | Station fixture and integration cases; browser generated one B2 and three compositions | Review all scopes and clean geometry GUI |
-| T02 Shared structure | Rename, IBD port occurrences and individual side; project JSON retains IDs/connectors; browser scenario passes | Fresh-session reopen and external IBD contract |
-| T03 Inheritance | Model cases for inheritance and local redefinition | Full editor and inherited notation review |
-| T04 Operation uses | Model explicit use, overload and unused declaration tests | Live external interaction/IUT integration |
-| T05 Relationship ends | Model self-association, endpoints, validation/persistence and SVG cases | Full end editing, branch and label hit-test review |
-| T06 Migration and export | Model migration preserves original data; actual SVG download | Explicit V1 text-to-feature binding UX and complete migration visual scenario |
+| Acceptance | Verified evidence |
+|---|---|
+| T01 | Station library-only projection, unique Sensor, role compositions; 52-item fixture and fresh regeneration tests |
+| T02 | Shared role/type/port rename, individual geometry, project restore in independent Chromium context |
+| T03 | Local inherited value redefinition in model and actual inspector |
+| T04 | Actual upstream SMD Interaction context, explicit overload/role binding, preserved arguments and unused operation |
+| T05 | Reflexive relationship editing, independent end bounds/navigability/label offsets, persistence |
+| T06 | Explicit legacy line/type binding, original text and geometry retained, SVG and JSON |
 
 ## Deliverables
 
-Integrated source, [shared record spec](SHARED_RECORD_SPEC.md), [reproducible Station fixture](../fixtures/integration/station.json), [integration cases](../tests/integration/cases.mjs), [52-item inventory](FEATURE_INVENTORY.md), [checkpoint](INTEGRATION_CHECKPOINT.md), [M](M_REPORT.md), [N](N_REPORT.md), [S](S_REPORT.md) group reports. All are versioned in the integration branch; PR #4 remains draft. External libraries are not assumed available, so the canonical in-memory structure library is used as allowed by the assignment. Full teacher acceptance requires the explicitly listed remaining checks and external interfaces. No official deployment or main merge.
+Integrated source, [shared record spec](SHARED_RECORD_SPEC.md), [reproducible Station fixture](../fixtures/integration/station.json), [integration cases](../tests/integration/cases.mjs), [52-item inventory](FEATURE_INVENTORY.md), [checkpoint](INTEGRATION_CHECKPOINT.md), [M](M_REPORT.md), [N](N_REPORT.md), [S](S_REPORT.md) group reports. All are versioned in the integration branch; PR #4 remains draft. External libraries are not assumed available, so the canonical in-memory structure library is used as allowed by the assignment. The new GUI matrix is separately gated; see the checkpoint for its live status. A third-party external library contract cannot be validated without that implementation. No official deployment or main merge.
