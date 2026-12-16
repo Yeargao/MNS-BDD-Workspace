@@ -1,6 +1,6 @@
 # 整合驗收及最終交付
 
-來源：教師文件 p.8–10。以下六項為教師要求；分工及文件名稱為建議。模型層 10 個案例已通過 CI；逐項 GUI 驗收另見 checkpoint。
+來源：教師文件 p.8–10。以下六項為教師要求；分工及文件名稱為建議。模型層、851 項 Vitest、52/52 編輯與 52/52 GUI 瀏覽器矩陣均已通過 CI（詳見下方最新驗收狀態與 checkpoint）。
 
 | ID | 驗收情境 | 預期結果 | 主責／協助 |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 - Rename B2 Sensor → Probe：兩個 role type labels 更新，仍指 B2。Rename R1 left → primary：只改 R1 對應 row/end/occurrence、既有連接保留。Rename P1 data → samples：兩個 IBD port labels 更新；移動一個不影響另一個。
 - Hide parts compartment：三條 composition 仍存在；reveal 後不產生重複 role。
 
-可執行 fixture：[Station](../fixtures/integration/station.json)。`tests/integration/cases.mjs` 建立衍生測試情境，涵蓋 T01–T06 的模型層核心；完整跨外部 Library 與逐項 GUI 驗收仍有待確認。
+可執行 fixture：[Station](../fixtures/integration/station.json) 與 [All Features](../fixtures/integration/all-features.json)。`tests/integration/cases.mjs`、`tests/integration/workspace.browser.mjs` 與 `tests/integration/feature-matrix.browser.mjs` 已於 CI 通過 T01–T06 與 52/52 逐項 GUI 驗收；跨外部獨立 Library 契約因 pinned upstream 尚未提供外部 API，目前採作業允許之 canonical in-memory structure 與實際 upstream Interaction Library adapter。
 
 ## 最終交付（教師指定）
 
@@ -40,4 +40,9 @@ Parser/equations、constraint solver、完整 parametric 或 behavioral diagram 
 
 ## Follow-up acceptance status
 
-Latest verified: [model CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49588189971) passed 52/52 model/notation assertions and 52/52 edit/save/reload/regenerate assertions, as well as original M/N/S and integration tests. [Application CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49587313992) passed 848/848 Vitest tests, typecheck/build, and the expanded T01–T06 browser scenario. [11 core evidence files](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49586944044/artifacts/16900259813). The new 52-row GUI matrix is implemented; initial run 49587806255 reached the M01 frame update but failed because two title elements matched the locator. The test selector was narrowed in 3819e83808eebb184392438ba7416403fd05697e; [rerun](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49588189974) was in progress when checked. Do not claim all 52 GUI scenarios passed until confirmed. Standalone external Structure/Condition/Process contracts are absent in pinned upstream; the assignment-permitted canonical in-memory structure and actual upstream Interaction Library adapter are used. No main merge or deployment.
+Latest verified (`dd5393362942d20b67772453661f7448be49d779`, merged into `main` via [PR #4](https://github.com/Yeargao/MNS-BDD-Workspace/pull/4) at `12cbc7f6d266973b4a41376b64df0a3fed8b7c94`): all **5 workflows / 7 CI jobs** passed:
+- [Application CI (`49798396166`)](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49798396166): `npm run typecheck`, `851/851` Vitest (`79` test files, including `tests/shared/mnsP0P1P2.test.ts`), `npm run build`, all 9 M/N/S/integration Node suites (`52/52` model/notation + `52/52` edit/save/reload/regenerate), `workspace.browser.mjs` (T01–T06), and `feature-matrix.browser.mjs` (`52/52` GUI edit/download/verify scenarios) all passed. [CI evidence artifact (`mns-app-evidence`)](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49798396166/artifacts/16997869503).
+- [MNS integration checks push (`49798396192`)](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49798396192) & [PR (`49798411140`)](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49798411140): `model` passed.
+- [M model checks (`49798411166`)](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49798411166) (`model` + `browser` `tests/m/inspector.browser.mjs`) and [S relationship checks (`49798411121`)](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49798411121) (`model` + `browser` `tests/s-group/relationship.browser.mjs`): all passed.
+- Post-integration P0–P2 & CI fixes (`6fc03c0`, `dd53933`) verified in real Chromium (`1440×900`): 6 diagram tabs aligned on one row; Station BDD `11` blocks / `0` overlaps; `all-features.json` BDD `19` blocks / `0` overlaps; Shared IBD `3` parts / `0` overlaps; canvas ↔ Structure Library selection sync; BDD wheel zoom preserved across `Save declaration`; direct label/bend/part drag & connector selection; Task 4 `InteractionEditor` BDD Operation/Signal binding (`O1`/`O2`/`O3`/`IOp`/`T2`); explicit `label[for]` select associations and visible checkbox labels; `0` console errors, `0` page errors, `0` failed network requests.
+- Known scope boundary: standalone external Structure/Condition/Process contracts are absent in pinned upstream; the assignment-permitted canonical in-memory structure and actual upstream Interaction Library adapter are used.
