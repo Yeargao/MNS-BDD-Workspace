@@ -46,14 +46,43 @@ export function featureLines(lib,id,viewId){
 }
 export function projectS(lib,viewId){
  const s=mAdapter.projectM(M,lib,viewId,{featureLines:(p,id)=>featureLines(p,id,viewId)});
- return {...s,frame:M.generateBDD(lib,viewId).frame,definitions:s.definitions.map(d=>({...d,abstract:!!byId(lib.definitions,d.id)?.abstract}))};
+ const portKindMap={proxyPort:"proxy",fullPort:"full",ordinaryPort:"ordinary"};
+ const portsByOwner=new Map();
+ for(const f of lib.features){
+  const pk=portKindMap[f.kind]??(f.kind==="port"?f.portKind??"ordinary":null);
+  if(!pk||f.state==="proposed")continue;
+  const typeDef=byId(lib.definitions,f.typeId);
+  const list=portsByOwner.get(f.ownerId)??[];
+  list.push({id:f.id,name:f.name,portKind:pk,typeName:typeDef?.name??"",conjugated:!!f.conjugated});
+  portsByOwner.set(f.ownerId,list);
+ }
+ return {...s,frame:M.generateBDD(lib,viewId).frame,definitions:s.definitions.map(d=>({...d,abstract:!!byId(lib.definitions,d.id)?.abstract,ports:portsByOwner.get(d.id)??[]}))};
 }
 export function occurrenceId(roleId,path){return "port:"+JSON.stringify([roleId,path])}
 export function projectIBD(lib,contextId){
  const context=byId(lib.ibdContexts??[],contextId);check(context,"Unknown IBD context");
  const n=projectN(lib),subject=byId(lib.definitions,context.subjectId);check(subject?.kind==="block","Invalid IBD subject");
  const name=id=>byId(lib.definitions,id)?.name??"";
- const parts=N.effective(n,subject.id).filter(f=>f.kind==="part"&&f.state!=="proposed").map((f,i)=>({id:f.id,name:f.name,type:name(f.localTypeId??f.typeId),x:60+(i%3)*240,y:70+Math.floor(i/3)*180,...(context.partGeometry?.[f.id]??{})}));
+ const estLabel=s=>Math.max(40,String(s??"").length*7.4);
+ let cursorX=70,cursorY=100,rowHeight=0;
+ const parts=N.effective(n,subject.id).filter(f=>f.kind==="part"&&f.state!=="proposed").map((f,i)=>{
+  const typeId=f.localTypeId??f.typeId,typeName=name(typeId);
+  const partTitle=typeName?`${f.name} : ${typeName}`:f.name;
+  const ownPorts=N.effective(n,typeId).filter(p=>p.kind==="port"&&p.state!=="proposed");
+  const allPortLabels=[];
+  const walkPort=(list,prefix=[])=>{for(const p of list){const path=[...prefix,p.name];allPortLabels.push(`${path.join(".")} : ${p.conjugated?"~":""}${name(p.typeId)}`);walkPort(n.features.filter(c=>c.ownerId===p.id&&c.kind==="port"),path);}};
+  walkPort(ownPorts);
+  const maxPortText=allPortLabels.reduce((m,t)=>Math.max(m,estLabel(t)),0);
+  const estW=Math.max(150,estLabel(partTitle)+44);
+  const estH=Math.max(82,(allPortLabels.length+1)*28);
+  const sideMargin=Math.max(48,maxPortText+36);
+  if(i>0&&i%3===0){cursorX=70;cursorY+=rowHeight+Math.max(96,maxPortText?72:48);rowHeight=0;}
+  const defaultX=cursorX+sideMargin+estW/2;
+  const defaultY=cursorY+estH/2;
+  cursorX=defaultX+estW/2+sideMargin+56;
+  rowHeight=Math.max(rowHeight,estH);
+  return {id:f.id,name:f.name,type:typeName,x:defaultX,y:defaultY,...(context.partGeometry?.[f.id]??{})};
+ });
  const ports=[];
  const addPorts=(roleId,typeId)=>{
   const walk=(list,path=[])=>{for(const p of list.filter(f=>f.kind==="port"&&f.state!=="proposed")){

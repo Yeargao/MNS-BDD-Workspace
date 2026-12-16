@@ -16,20 +16,21 @@ function download(name,content,type){
   const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRole,onDeleteDefinition,onCommand,onUndo,onRedo,canUndo,canRedo,onSerialize,onRead}={}){
+export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRole,onDeleteDefinition,onCommand,onUndo,onRedo,canUndo,canRedo,onSerialize,onRead,onSelectBlock,selectedBlockId=null,embedded=false}={}){
   const history=commands.makeHistory(initial);
-  let selected=null,selectedBlock=null,compact=true,viewport=null,drag=null;
+  let selected=null,selectedBlock=selectedBlockId,compact=true,viewport=null,baseBox=null,drag=null;
   let live=true;
-  root.innerHTML='<div class="s-toolbar"><strong>BDD · relationships and layout</strong> <span data-status aria-live="polite"></span></div><div class="s-toolbar" data-toolbar></div><div class="s-workspace"><div class="s-canvas" data-canvas></div><aside class="s-inspector" data-inspector></aside></div>';
+  root.innerHTML=(embedded?'':'<div class="s-toolbar"><strong>BDD · relationships and layout</strong> <span data-status aria-live="polite"></span></div>')+'<div class="s-toolbar"><div class="s-toolbar-actions" data-toolbar></div>'+(embedded?'<span data-status aria-live="polite"></span>':'')+'</div><div class="s-workspace"><div class="s-canvas" data-canvas></div><aside class="s-inspector" data-inspector></aside></div>';
   const canvas=root.querySelector('[data-canvas]'),inspector=root.querySelector('[data-inspector]'),toolbar=root.querySelector('[data-toolbar]'),status=root.querySelector('[data-status]');
   const state=()=>history.snapshot;
   const message=m=>{status.textContent=m};
   function commit(cmd){if(onCommand)history.replace(onCommand(cmd));else history.dispatch(cmd);onChange(state());render();message('Updated · '+cmd.type)}
-  function replace(next){history.replace(next);selected=null;selectedBlock=null;viewport=null;onChange(state());render()}
+  function replace(next,{resetView=false}={}){history.replace(next);const snap=state();if(selected&&!snap.records.some(r=>r.id===selected))selected=null;if(selectedBlock&&!snap.definitions.some(d=>d.id===selectedBlock))selectedBlock=null;if(resetView)viewport=null;onChange(snap);render()}
   function renderCanvas(s){
     canvas.innerHTML=engine.renderSvg(s.records,s.definitions,s.view,{sets:s.sets,frame:s.frame,compactInterfaces:compact,interactive:true});
     const svg=canvas.querySelector('svg');svg.removeAttribute('width');svg.removeAttribute('height');svg.setAttribute('width','100%');svg.setAttribute('height','100%');
-    if(viewport)svg.setAttribute('viewBox',viewport.join(' '));else viewport=svg.getAttribute('viewBox').split(/\s+/).map(Number);
+    baseBox=svg.getAttribute('viewBox').split(/\s+/).map(Number);
+    if(viewport)svg.setAttribute('viewBox',viewport.join(' '));else viewport=[...baseBox];
     for(const g of svg.querySelectorAll('[data-bdd-block]')){g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',s.definitions.find(d=>d.id===g.dataset.bddBlock)?.name??g.dataset.bddBlock)}
     for(const g of svg.querySelectorAll('[data-bdd-relationship]'))if(g.dataset.bddRelationship===selected)g.classList.add('selected');
     for(const g of svg.querySelectorAll('[data-bdd-block]'))if(g.dataset.bddBlock===selectedBlock)g.classList.add('selected');
@@ -57,8 +58,12 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
   }
   function render(){
     if(!live)return;const s=state();
-    toolbar.innerHTML=button('undo','Undo')+button('redo','Redo')+button('fit','Fit')+button('zoom-in','Zoom +')+button('zoom-out','Zoom −')+button('compact',compact?'Expanded interfaces':'Compact interfaces')+button('regenerate','Regenerate')+button('fresh','Discard view geometry')+button('save','Save JSON')+button('export','Export SVG')+'<label class="s-upload">Open JSON<input data-open type="file" accept=".json,application/json"></label>';
-    toolbar.querySelector('[data-action="undo"]').disabled=!(canUndo?canUndo():history.canUndo);toolbar.querySelector('[data-action="redo"]').disabled=!(canRedo?canRedo():history.canRedo);
+    const standalone=embedded?'':button('undo','Undo')+button('redo','Redo');
+    const ioButtons=embedded?'':button('save','Save JSON')+button('export','Export SVG')+'<label class="s-upload">Open JSON<input data-open type="file" accept=".json,application/json"></label>';
+    toolbar.innerHTML=standalone+button('fit','Fit')+button('zoom-in','Zoom +')+button('zoom-out','Zoom −')+button('compact',compact?'Expanded interfaces':'Compact interfaces')+button('regenerate','Regenerate')+button('fresh','Discard view geometry')+ioButtons;
+    const undoBtn=toolbar.querySelector('[data-action="undo"]'),redoBtn=toolbar.querySelector('[data-action="redo"]');
+    if(undoBtn)undoBtn.disabled=!(canUndo?canUndo():history.canUndo);
+    if(redoBtn)redoBtn.disabled=!(canRedo?canRedo():history.canRedo);
     renderCanvas(s);renderInspector(s);
   }
   function zoom(factor){
@@ -105,16 +110,43 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
   }
   async function onOpen(event){
     if(!event.target.matches('[data-open]'))return;
-    try{const file=event.target.files?.[0];if(!file)return;const contents=await file.text();if(onRead)replace(onRead(contents));else{const parsed=JSON.parse(contents);replace(parsed.version===1&&parsed.blocks?engine.migrateV1(parsed):parsed);}message('Opened '+file.name)}catch(error){message(error.message)}
+    try{const file=event.target.files?.[0];if(!file)return;const contents=await file.text();if(onRead)replace(onRead(contents),{resetView:true});else{const parsed=JSON.parse(contents);replace(parsed.version===1&&parsed.blocks?engine.migrateV1(parsed):parsed,{resetView:true});}message('Opened '+file.name)}catch(error){message(error.message)}
   }
   function selectGraph(target){
     const r=target.closest('[data-bdd-relationship]'),b=target.closest('[data-bdd-block]');
     selected=r?.dataset.bddRelationship??null;selectedBlock=b?.dataset.bddBlock??null;
+    if(selectedBlock)onSelectBlock?.(selectedBlock);
+  }
+  function selectBlock(id){
+    const next=id||null;
+    if(selectedBlock===next)return;
+    selectedBlock=next;
+    renderCanvas(state());renderInspector(state());
   }
   function world(event,svg){return new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse())}
   function onDown(event){
     if(event.button!==0||!canvas.contains(event.target))return;
     const svg=canvas.querySelector('svg');if(!svg)return;
+    const bendEl=event.target.closest('[data-bdd-bend-index]');
+    if(bendEl){
+      const relId=bendEl.dataset.bddBendRel,index=Number(bendEl.dataset.bddBendIndex);
+      const bends=[...(state().view.links?.[relId]?.bends??[])];
+      selected=relId;selectedBlock=null;
+      drag={type:'bend',relId,index,bends,moved:false,pointerId:event.pointerId};
+      canvas.setPointerCapture(event.pointerId);
+      renderInspector(state());
+      return;
+    }
+    const labelEl=event.target.closest('[data-bdd-label-key]');
+    if(labelEl){
+      const relId=labelEl.dataset.bddLabelRel,key=labelEl.dataset.bddLabelKey;
+      const baseOffset=state().view.links?.[relId]?.labelOffsets?.[key]??{x:0,y:0};
+      selected=relId;selectedBlock=null;
+      drag={type:'label',relId,key,baseOffset:{...baseOffset},start:world(event,svg),moved:false,pointerId:event.pointerId};
+      canvas.setPointerCapture(event.pointerId);
+      renderInspector(state());
+      return;
+    }
     selectGraph(event.target);renderInspector(state());
     if(selectedBlock){
       const box=state().view.boxes[selectedBlock],start=world(event,svg);
@@ -129,20 +161,62 @@ export function mountRelationshipEditor(root,initial,{onChange=()=>{},onDeleteRo
     if(!drag||drag.pointerId!==event.pointerId)return;
     if(drag.type==='pan'){viewport=[drag.view[0]-(event.clientX-drag.x)*drag.scaleX,drag.view[1]-(event.clientY-drag.y)*drag.scaleY,drag.view[2],drag.view[3]];canvas.querySelector('svg')?.setAttribute('viewBox',viewport.join(' '));return}
     const svg=canvas.querySelector('svg');if(!svg)return;
-    const p=world(event,svg),s=state();drag.patch={x:drag.box.x+p.x-drag.start.x,y:drag.box.y+p.y-drag.start.y};
+    const p=world(event,svg),s=state();
+    if(drag.type==='label'){
+      const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+      if(Math.hypot(dx,dy)>1.5)drag.moved=true;
+      const nextOffset={x:Math.round(drag.baseOffset.x+dx),y:Math.round(drag.baseOffset.y+dy)};
+      const prevOffsets=s.view.links?.[drag.relId]?.labelOffsets??{};
+      drag.nextOffsets={...prevOffsets,[drag.key]:nextOffset};
+      renderCanvas({...s,view:engine.editView(s.view,'links',drag.relId,{labelOffsets:drag.nextOffsets})});
+      return;
+    }
+    if(drag.type==='bend'){
+      drag.moved=true;
+      const nextBends=drag.bends.map((pt,i)=>i===drag.index?{x:Math.round(p.x),y:Math.round(p.y)}:pt);
+      drag.nextBends=nextBends;
+      renderCanvas({...s,view:engine.editView(s.view,'links',drag.relId,{bends:nextBends})});
+      return;
+    }
+    drag.patch={x:drag.box.x+p.x-drag.start.x,y:drag.box.y+p.y-drag.start.y};
     renderCanvas({...s,view:engine.editView(s.view,'boxes',drag.id,drag.patch)});
   }
   function onUp(event){
     if(!drag||drag.pointerId!==event.pointerId)return;
     const d=drag;drag=null;
     if(d.type==='block'&&d.patch)commit({type:'box',id:d.id,patch:d.patch});
+    else if(d.type==='label'&&d.moved&&d.nextOffsets)commit({type:'link-view',id:d.relId,patch:{labelOffsets:d.nextOffsets}});
+    else if(d.type==='bend'&&d.moved&&d.nextBends)commit({type:'link-view',id:d.relId,patch:{bends:d.nextBends}});
+  }
+  function onDblClick(event){
+    if(!canvas.contains(event.target)||event.target.closest('[data-bdd-label-key],[data-bdd-bend-index],[data-bdd-block]'))return;
+    const relGroup=event.target.closest('[data-bdd-relationship]');if(!relGroup)return;
+    const svg=canvas.querySelector('svg');if(!svg)return;
+    const relId=relGroup.dataset.bddRelationship,p=world(event,svg);
+    const existing=state().view.links?.[relId]?.bends??[];
+    selected=relId;selectedBlock=null;
+    commit({type:'link-view',id:relId,patch:{bends:[...existing,{x:Math.round(p.x),y:Math.round(p.y)}]}});
+  }
+  function onWheel(event){
+    event.preventDefault();
+    if(drag||!viewport)return;
+    const svg=canvas.querySelector('svg');if(!svg)return;
+    const factor=event.deltaY<0?0.88:1/0.88;
+    const [x,y,w,h]=viewport;
+    const minW=(baseBox?.[2]??w)*0.15,maxW=(baseBox?.[2]??w)*4;
+    const nw=Math.min(maxW,Math.max(minW,w*factor));
+    const actual=nw/w,nh=h*actual;
+    const pt=world(event,svg);
+    viewport=[pt.x-(pt.x-x)*actual,pt.y-(pt.y-y)*actual,nw,nh];
+    svg.setAttribute('viewBox',viewport.join(' '));
   }
   function onCancel(){drag=null;renderCanvas(state())}
   function onKey(event){
     if(canvas.contains(event.target)&&['Enter',' '].includes(event.key)){event.preventDefault();selectGraph(event.target);render()}
   }
-  const bindings=[[root,'submit',onSubmit],[root,'click',onClick],[root,'change',onOpen],[canvas,'pointerdown',onDown],[canvas,'pointermove',onMove],[canvas,'pointerup',onUp],[canvas,'pointercancel',onCancel],[canvas,'keydown',onKey]];
+  const bindings=[[root,'submit',onSubmit],[root,'click',onClick],[root,'change',onOpen],[canvas,'pointerdown',onDown],[canvas,'pointermove',onMove],[canvas,'pointerup',onUp],[canvas,'pointercancel',onCancel],[canvas,'keydown',onKey],[canvas,'dblclick',onDblClick]];
   for(const [el,type,fn] of bindings)el.addEventListener(type,fn);
+  canvas.addEventListener('wheel',onWheel,{passive:false});
   render();
-  return {getSnapshot:state,replaceSnapshot:replace,destroy(){live=false;for(const [el,type,fn] of bindings)el.removeEventListener(type,fn);root.replaceChildren()}};
+  return {getSnapshot:state,replaceSnapshot:replace,selectBlock,destroy(){live=false;canvas.removeEventListener('wheel',onWheel);for(const [el,type,fn] of bindings)el.removeEventListener(type,fn);root.replaceChildren()}};
 }

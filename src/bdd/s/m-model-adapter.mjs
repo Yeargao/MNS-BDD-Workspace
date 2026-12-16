@@ -43,7 +43,7 @@ function makeMAdapter(engine,commands){
       return {id:d.id,name:d.name,kind:d.kind,lines:featureLines?.(lib,d.id)??fallback};
     });
     const records=lib.relationships.map(r=>mapRelation(lib,r));
-    const fresh=engine.freshView(definitions);
+    const fresh=engine.freshView(definitions,{},records);
     for(const [id,geometry] of Object.entries(view.geometry??{}))fresh.boxes[id]={...fresh.boxes[id],...geometry};
     const stored=view.sRelationshipView??{};
     const hidden=[...new Set([...(view.hiddenIds??[]),...(stored.hidden??[]),...definitions.filter(d=>!nodeMap.has(d.id)).map(d=>d.id)])];

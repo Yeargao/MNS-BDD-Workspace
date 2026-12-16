@@ -26,7 +26,7 @@ function createCommands(engine){
       case "link-view": next={...s,view:engine.editView(view,"links",cmd.id,cmd.patch)};break;
       case "sets": next={...s,sets:cmd.sets};break;
       case "branches": next={...s,view:{...view,branches:cmd.branches}};break;
-      case "regenerate":next={...s,view:cmd.discardGeometry?engine.freshView(definitions):engine.freshView(definitions,view)};break;
+      case "regenerate":next={...s,view:cmd.discardGeometry?engine.freshView(definitions,{},records):engine.freshView(definitions,view,records)};break;
       default:throw Error("Unknown command: "+cmd.type);
     }
     return engine.readSnapshot(next);
