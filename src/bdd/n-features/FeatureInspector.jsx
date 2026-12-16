@@ -1,7 +1,8 @@
-import React,{useState} from "react";
+import React,{useId,useState} from "react";
 import {kinds,typed,change,effective,parameters,compartments,portContract} from "./features.mjs";
 // Controlled component: parent supplies snapshot and persists valid changes through shared adapter.
 export function FeatureInspector({store,ownerId,onChange,makeId,onNavigate,onOpenBehavior,view={},onViewChange,literalNames={}}){
+ const uid=useId();
  const [kind,setKind]=useState("value"),[id,setId]=useState(""),[error,setError]=useState(""),[newName,setNewName]=useState(""),[newType,setNewType]=useState(""),[newPortKind,setNewPortKind]=useState("ordinary");
  const rows=effective(store,ownerId,view.inherited!==false),f=store.features.find(f=>f.id===id);
  const owned=f&&(()=>{let p=f.ownerId;const seen=new Set();while(!seen.has(p)){if(p===ownerId)return true;seen.add(p);const next=store.features.find(x=>x.id===p);if(!next)return false;p=next.ownerId}return false})();
@@ -25,7 +26,7 @@ export function FeatureInspector({store,ownerId,onChange,makeId,onNavigate,onOpe
  const tree=(parent)=>store.features.filter(p=>p.ownerId===parent).map(p=><div key={p.id} style={{paddingLeft:12}}><button type="button" onClick={()=>setId(p.id)}>{p.name} · {p.kind}</button>{tree(p.id)}</div>);
  const listField=(title,key)=><label>{title}<select multiple value={f[key]??[]} onChange={e=>edit({[key]:Array.from(e.target.selectedOptions,o=>o.value)})}>{store.features.filter(p=>p.id!==f.id&&p.kind===f.kind).map(p=><option key={p.id} value={p.id}>{p.name} ({p.id})</option>)}</select></label>;
  const field=(title,v,fn)=><label>{title}<input value={v??""} onChange={e=>fn(e.target.value)}/></label>;
- const select=(title,v,opts,fn)=><label>{title}<select value={v??""} onChange={e=>fn(e.target.value)}>{opts.map(o=><option key={o}>{o}</option>)}</select></label>;
+ const select=(title,v,opts,fn)=>{const fid=`${uid}-${title.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`;return <div className="mns-field"><label htmlFor={fid}>{title}</label><select id={fid} value={v??""} onChange={e=>fn(e.target.value)}>{opts.map(o=><option key={o}>{o}</option>)}</select></div>;};
  const type=(title,key)=><label>{title}<select value={f[key]??""} onChange={e=>edit({[key]:e.target.value||null,...(key==="typeId"&&f.defaultLiteralId?{defaultLiteralId:null}:{})})}><option value="">—</option>{store.definitions.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button type="button" disabled={!f[key]} onClick={()=>onNavigate?.(f[key])}>Go to definition</button></label>;
  return <section aria-label="Structured feature inspector">
  {select("New declaration",kind,kinds.filter(k=>k!=="parameter"),v=>{setKind(v);setNewType("");setNewName("")})}

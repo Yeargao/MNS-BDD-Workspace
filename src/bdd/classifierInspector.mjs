@@ -10,7 +10,8 @@ function node(tag, text) {
  const e=document.createElement(tag); if(text!=null)e.textContent=text; return e;
 }
 function button(label,fn) {const b=node("button",label);b.type="button";b.addEventListener("click",fn);return b;}
-function field(form,label,control){const row=node("label");row.style.display="block";row.append(node("span",label+" "),control);form.append(row);return control;}
+let fieldSeq=0;
+function field(form,label,control){const id="mns-ci-"+(++fieldSeq);control.id=id;const row=node("div");row.className=control.type==="checkbox"?"mns-field-check":"mns-field";row.style.display="block";const lbl=node("label",label);lbl.htmlFor=id;lbl.style.marginRight="6px";row.append(lbl,control);form.append(row);return control;}
 function input(form,label,value="",type="text"){const e=node("input");e.type=type;e.value=value??"";return field(form,label,e);}
 function area(form,label,value){const e=node("textarea");e.value=value;return field(form,label,e);}
 function select(form,label,options,value){const s=node("select");for(const [id,title] of options){const o=node("option",title);o.value=id;s.append(o)}s.value=value??"";return field(form,label,s);}
