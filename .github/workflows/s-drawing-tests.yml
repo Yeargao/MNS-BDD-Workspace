@@ -1,0 +1,56 @@
+name: S relationship checks
+on:
+  push:
+    branches: [bdd/s-drawing]
+  pull_request:
+    paths:
+      - 'src/bdd/s/**'
+      - 'tests/s-group/**'
+      - 'examples/s-group/**'
+      - '.github/workflows/s-drawing-tests.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 61d636fd239cf78ece231aaaaf00e8bbbefc57fd
+          path: .m-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for f in src/bdd/s/*.mjs; do node --check "$f"; done
+          node tests/s-group/relationship-engine.test.mjs
+          node tests/s-group/relationship-commands.test.mjs
+          node tests/s-group/m-adapter.test.mjs .m-baseline/src/bdd/structureModel.mjs .m-baseline/fixtures/m/station.json
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 61d636fd239cf78ece231aaaaf00e8bbbefc57fd
+          path: .m-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.57.0
+      - run: npx playwright install chromium
+      - run: |
+          python3 -m http.server 8000 > /tmp/s-http.log 2>&1 &
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8000/examples/s-group/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/s-group/relationship.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s-bdd-evidence
+          path: test-evidence/s/

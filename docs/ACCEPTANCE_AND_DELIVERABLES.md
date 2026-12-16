@@ -1,6 +1,6 @@
 # 整合驗收及最終交付
 
-來源：教師文件 p.8–10。以下六項為教師要求；分工及文件名稱為建議。測試狀態全部「待核對」，不表示失敗或未實作。
+來源：教師文件 p.8–10。以下六項為教師要求；分工及文件名稱為建議。模型層 10 個案例已通過 CI；逐項 GUI 驗收另見 checkpoint。
 
 | ID | 驗收情境 | 預期結果 | 主責／協助 |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 - Rename B2 Sensor → Probe：兩個 role type labels 更新，仍指 B2。Rename R1 left → primary：只改 R1 對應 row/end/occurrence、既有連接保留。Rename P1 data → samples：兩個 IBD port labels 更新；移動一個不影響另一個。
 - Hide parts compartment：三條 composition 仍存在；reveal 後不產生重複 role。
 
-以上為可重現模型的規格；尚未提供符合實際應用 schema 的可執行 JSON fixture，需在實作時建立。
+可執行 fixture：[Station](../fixtures/integration/station.json)。`tests/integration/cases.mjs` 建立衍生測試情境，涵蓋 T01–T06 的模型層核心；完整跨外部 Library 與逐項 GUI 驗收仍有待確認。
 
 ## 最終交付（教師指定）
 
@@ -37,3 +37,7 @@
 ## 範圍外
 
 Parser/equations、constraint solver、完整 parametric 或 behavioral diagram 不由 BDD 組實作；完整 IBD editor 不在 BDD 範圍，但必須對接共用 role/port/type declarations、navigation 與 acceptance。
+
+## Follow-up acceptance status
+
+Latest verified: [model CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49588189971) passed 52/52 model/notation assertions and 52/52 edit/save/reload/regenerate assertions, as well as original M/N/S and integration tests. [Application CI](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49587313992) passed 848/848 Vitest tests, typecheck/build, and the expanded T01–T06 browser scenario. [11 core evidence files](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49586944044/artifacts/16900259813). The new 52-row GUI matrix is implemented; initial run 49587806255 reached the M01 frame update but failed because two title elements matched the locator. The test selector was narrowed in 3819e83808eebb184392438ba7416403fd05697e; [rerun](https://github.com/Yeargao/MNS-BDD-Workspace/actions/runs/49588189974) was in progress when checked. Do not claim all 52 GUI scenarios passed until confirmed. Standalone external Structure/Condition/Process contracts are absent in pinned upstream; the assignment-permitted canonical in-memory structure and actual upstream Interaction Library adapter are used. No main merge or deployment.
